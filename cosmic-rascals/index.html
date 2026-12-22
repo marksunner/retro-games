@@ -1,0 +1,2595 @@
+<!DOCTYPE html>
+<!-- saved from url=(0060)file:///Volumes/castle-crew/agents/ops/Cosmic%20Rascals.html -->
+<html lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Cosmic Rascals</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #0a0a0a;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    overflow: hidden;
+  }
+  #display {
+    display: block;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    filter: blur(0.35px) brightness(1.15) contrast(1.05);
+    box-shadow: 0 0 30px rgba(0,255,0,0.08), 0 0 60px rgba(255,0,0,0.04);
+  }
+</style>
+</head>
+<body>
+<canvas id="display" width="672" height="768" style="width: 672px; height: 768px;"></canvas>
+<script>
+// ============================================================
+// SECTION 4: ALL SPRITE DATA (verbatim from spec)
+// ============================================================
+
+// --- 4.1 Squid (top row alien, 8×8, 30 points) ---
+const SQUID_A = [
+  "00011000",
+  "00111100",
+  "01111110",
+  "11011011",
+  "11111111",
+  "00100100",
+  "01011010",
+  "10100101"
+];
+const SQUID_B = [
+  "00011000",
+  "00111100",
+  "01111110",
+  "11011011",
+  "11111111",
+  "01011010",
+  "10000001",
+  "01000010"
+];
+
+// --- 4.2 Crab (middle rows alien, 11×8, 20 points) ---
+const CRAB_A = [
+  "00100000100",
+  "00010001000",
+  "00111111100",
+  "01101110110",
+  "11111111111",
+  "10111111101",
+  "10100000101",
+  "00011011000"
+];
+const CRAB_B = [
+  "00100000100",
+  "10010001001",
+  "10111111101",
+  "11101110111",
+  "11111111111",
+  "01111111110",
+  "00100000100",
+  "01000000010"
+];
+
+// --- 4.3 Octopus (bottom rows alien, 12×8, 10 points) ---
+const OCTOPUS_A = [
+  "000011110000",
+  "011111111110",
+  "111111111111",
+  "111001100111",
+  "111111111111",
+  "001110011100",
+  "011001100110",
+  "110000000011"
+];
+const OCTOPUS_B = [
+  "000011110000",
+  "011111111110",
+  "111111111111",
+  "111001100111",
+  "111111111111",
+  "000110011000",
+  "001101101100",
+  "110000110011"
+];
+
+// --- 4.4 Player cannon (13×8) ---
+const PLAYER_CANNON = [
+  "0000001000000",
+  "0000011100000",
+  "0000011100000",
+  "0111111111110",
+  "1111111111111",
+  "1111111111111",
+  "1111111111111",
+  "1111111111111"
+];
+
+// --- 4.5 Mystery saucer / UFO (16×7) ---
+const UFO = [
+  "0000011111100000",
+  "0001111111111000",
+  "0011111111111100",
+  "0110110110110110",
+  "1111111111111111",
+  "0011100110011100",
+  "0001000000001000"
+];
+
+// --- 4.6 Alien death explosion (13×8) ---
+const EXPLOSION = [
+  "0001000001000",
+  "1000100010001",
+  "0100000000010",
+  "0010000000100",
+  "1100000000011",
+  "0010000000100",
+  "0100010010010",
+  "1000100010001"
+];
+
+// --- 4.7.2 Alien shot types (3 types, 4 frames each, 3×7) ---
+const ALIEN_SHOT_TYPES = [
+  // Type 1: Squiggly shot
+  [
+    ["010","010","010","010","010","010","010"],
+    ["001","001","001","001","001","001","001"],
+    ["010","010","010","010","010","010","010"],
+    ["100","100","100","100","100","100","100"]
+  ],
+  // Type 2: Plunger shot
+  [
+    ["010","010","010","010","010","010","111"],
+    ["010","010","010","010","010","111","111"],
+    ["010","010","010","010","111","111","111"],
+    ["010","111","111","111","111","111","111"]
+  ],
+  // Type 3: Rolling shot
+  [
+    ["010","010","010","010","010","010","010"],
+    ["110","011","110","011","110","011","110"],
+    ["010","010","010","010","010","010","010"],
+    ["011","110","011","110","011","110","011"]
+  ]
+];
+
+// --- 4.7.3 Shot explosion splash (8×8) ---
+const SHOT_SPLASH = [
+  "00100100",
+  "10011001",
+  "01000010",
+  "00100100",
+  "00100100",
+  "01000010",
+  "10011001",
+  "00100100"
+];
+
+// ============================================================
+// SECTION 4.8: PIXEL FONT (5×7 glyphs)
+// ============================================================
+const GLYPHS = {
+  '0': ["01110","10001","10001","10001","10001","10001","01110"],
+  '1': ["00100","01100","00100","00100","00100","00100","00100"],
+  '2': ["01110","10001","00001","00110","01000","10000","11111"],
+  '3': ["01110","10001","00001","01110","00001","10001","01110"],
+  '4': ["10001","10001","10001","01111","00001","00001","00001"],
+  '5': ["11111","10000","10000","01110","00001","10001","01110"],
+  '6': ["00010","00100","01000","10110","10001","10001","01110"],
+  '7': ["11111","00001","00010","00100","01000","10000","10000"],
+  '8': ["01110","10001","10001","01110","10001","10001","01110"],
+  '9': ["01110","10001","10001","01101","00010","00100","01000"],
+  'A': ["01110","10001","11111","10001","10001","10001","10001"],
+  'B': ["11110","10001","11110","10001","10001","10001","11110"],
+  'C': ["01110","10001","10000","10000","10000","10001","01110"],
+  'D': ["11110","10001","10001","10001","10001","10001","11110"],
+  'E': ["11111","10000","11110","10000","10000","10000","11111"],
+  'G': ["01110","10001","10000","10011","10001","10001","01110"],
+  'H': ["10001","10001","11111","10001","10001","10001","10001"],
+  'I': ["11111","00100","00100","00100","00100","00100","11111"],
+  'M': ["10001","11011","10101","10101","10001","10001","10001"],
+  'O': ["01110","10001","10001","10001","10001","10001","01110"],
+  'P': ["11110","10001","11110","10000","10000","10000","10000"],
+  'R': ["11110","10001","11110","10001","10001","10001","10001"],
+  'S': ["01110","10001","10000","01110","00001","10001","01110"],
+  'T': ["11111","00100","00100","00100","00100","00100","00100"],
+  'U': ["10001","10001","10001","10001","10001","10001","01110"],
+  // Additional glyphs for title / attract / game-over text
+  'F': ["11111","10000","11110","10000","10000","10000","10000"],
+  'L': ["10000","10000","10000","10000","10000","10000","11111"],
+  'N': ["10001","10001","11001","10101","10011","10001","10001"],
+  'V': ["10001","10001","10001","01010","01010","00100","00100"],
+  'W': ["10001","10001","10001","10101","10101","11011","10001"],
+  'Y': ["10001","01010","00100","00100","00100","00100","00100"],
+  // 5-row glyphs padded to 7 rows (1 blank top, 1 blank bottom)
+  'X': ["00000","10001","01010","00100","00100","10001","00000"],
+  '-': ["00000","00000","00000","01110","00000","00000","00000"],
+  '=': ["00000","00000","01110","00000","01110","00000","00000"],
+  '<': ["00000","00100","01000","10000","01000","00100","00000"],
+  '>': ["00000","00100","00010","00001","00010","00100","00000"],
+  '?': ["01110","10001","00001","00110","00100","00000","00100"],
+  '*': ["00000","10101","01110","11111","01110","10101","00000"]
+};
+
+// Y_INVERTED: the 'Y' glyph with rows reversed (vertical flip). Drawn directly
+// with blitSprite, not via GLYPHS, since it is not a typeable character.
+const Y_INVERTED = ["00100","00100","00100","00100","00100","01010","10001"];
+
+// --- Consolidated type-indexed sprite map (references Section 4 consts) ---
+const SPRITES = {
+  squid:    { A: SQUID_A,    B: SQUID_B    },
+  crab:     { A: CRAB_A,     B: CRAB_B     },
+  octopus:  { A: OCTOPUS_A,  B: OCTOPUS_B  }
+};
+const SPRITE_DIMS = { squid: [8,8], crab: [11,8], octopus: [12,8] };
+
+// ============================================================
+// SECTION 2: COORDINATE SYSTEM & CONSTANTS
+// ============================================================
+const NATIVE_W = 224;
+const NATIVE_H = 256;
+const SCALE = 3;
+const DISPLAY_W = NATIVE_W * SCALE;
+const DISPLAY_H = NATIVE_H * SCALE;
+
+// Formation
+const FORMATION_COLS = 11;
+const FORMATION_ROWS = 5;
+const TOTAL_ALIENS = FORMATION_COLS * FORMATION_ROWS;
+const FORMATION_START_X = 24;
+const FORMATION_START_Y = 64;
+const CELL_SIZE = 16;
+
+// Fleet movement constants
+const H_MOVE = 2;           // horizontal pixels per movement step
+const V_DROP = 8;           // vertical pixels per drop step
+const EDGE_LEFT = 2;           // sprite left <= this => edge flag
+const EDGE_RIGHT = 221;        // sprite right >= this => edge flag
+const GAME_OVER_Y = 216;       // cell bottom >= this => game over
+const START_Y_BASE = 64;    // formation top Y for wave 1
+const START_Y_DELTA = 8;    // additional Y per wave
+const START_Y_CAP = 96;     // maximum formation top Y
+
+// Bunker positions
+const BUNKER_LEFT_EDGES = [32, 77, 122, 167];
+const BUNKER_TOP_Y = 192;
+const BUNKER_W = 22;
+const BUNKER_H = 16;
+
+// Player cannon position (static layout)
+const PLAYER_X = Math.floor((NATIVE_W - 13) / 2);  // center the 13-wide cannon
+const PLAYER_Y = 216;
+
+// ============================================================
+// SECTION 5.1: FLEET MOVEMENT CLASS (one alien per logic frame)
+// ============================================================
+// State: fleet.aliens[] of 55 alien objects {type,row,col,x,y,alive,frame,ox,oy,sw,sh}
+// Cursor cycles bottom-row-first. Pass = moving every living alien once.
+// On edge hit, next pass is a drop pass; after drop, direction reverses.
+const START_X        = FORMATION_START_X;
+const FLEET_CONST_H_MOVE = H_MOVE;
+const TOTAL_ALIENS_F = TOTAL_ALIENS;
+
+// --- Phase 3 game constants (player / bullets / scoring / alien fire) ---
+const CANNON_W = 13, CANNON_H = 8;
+const ALIEN_SCORES   = { squid: 30, crab: 20, octopus: 10 };
+const EXTRA_LIFE     = 1500;
+const RELOAD_TABLE   = [[0,48],[1000,32],[2000,16],[3000,11],[5000,8]];
+const MAX_ALIEN_SHOTS = 3;
+const PLAYER_MOVE    = 1;     // player moves 1px per frame
+const PLAYER_MIN_X   = 8;
+const PLAYER_MAX_X   = 203;
+const PSHOT_SPEED    = 4;     // player bullet ascends 4px/frame
+const ASHOT_SPEED    = 1;     // alien bullet descends 1px/frame (wave 1)
+const WAVE_PAUSE_FRAMES = 120; // ~2s pause after clearing a wave
+const PLAYER_DEATH_FRAMES = 60; // ~1s death flicker
+
+// ============================================================
+// EROSION MASKS (spec Section 4.7.4) — solid 5-wide rectangles
+// centred at the impact point. The 5-wide footprint guarantees the
+// bullet's centre column (always at mask col 2) is cleared on every
+// shot, so successive shots tunnel cleanly through the shield column.
+// ============================================================
+const EROSION_PLAYER = [
+  [0,1,1,1,0],
+  [1,1,1,1,1],
+  [1,1,1,1,1],
+  [1,1,1,1,1],
+  [1,1,1,1,1],
+  [0,1,1,1,0],
+];
+const EROSION_PLAYER_W = 5;
+const EROSION_PLAYER_H = 6;
+
+const EROSION_ALIEN = [
+  [0,1,1,1,0],
+  [1,1,1,1,1],
+  [1,1,1,1,1],
+  [1,1,1,1,1],
+  [1,1,1,1,1],
+  [1,1,1,1,1],
+  [1,1,1,1,1],
+  [0,1,1,1,0],
+];
+const EROSION_ALIEN_W = 5;
+const EROSION_ALIEN_H = 8;
+
+// --- Bunker configs (spec Section 5.4) — 4 bunkers across the shield row ---
+const BUNKER_CONFIGS = BUNKER_LEFT_EDGES.map((lx, i) => ({
+  id: i, leftX: lx, topY: BUNKER_TOP_Y
+}));
+
+// Shot sprites: reference Section 4.7.2 array (3 types × 4 frames)
+const SHOT_TYPES   = ALIEN_SHOT_TYPES;
+const SHOT_SPLASH_SPR = SHOT_SPLASH;
+const EXPLOSION_SPR   = EXPLOSION;
+const CANNON_SPR      = PLAYER_CANNON;
+
+class FleetMovement {
+  constructor() {
+    this.aliens = [];
+    this.cursor = 0;
+    this.direction = 1;        // +1 = right, -1 = left
+    this.dropPass = false;     // true = current pass moves down instead of sideways
+    this.edgeFlag = false;     // set during pass if any edge touched
+    this.wave = 1;
+    this.gameOver = false;
+    this.passJustDone = false; // true for one frame after pass completes
+    this.lastMovedIndex = -1;  // index of alien moved this frame (debug render)
+    this._passCount = 0;       // total passes completed (heartbeat cue source)
+    this.reset(1);
+  }
+
+  // Build a fresh formation for the given wave.
+  reset(wave) {
+    this.wave = wave;
+    this.cursor = 0;
+    this.direction = 1;
+    this.dropPass = false;
+    this.edgeFlag = false;
+    this.gameOver = false;
+    this.passJustDone = false;
+    this.lastMovedIndex = -1;
+    this._passCount = 0;
+
+    // Formation top Y: starts at 64, +8 per wave, capped at 96
+    const startY = Math.min(START_Y_BASE + (wave - 1) * START_Y_DELTA, START_Y_CAP);
+
+    // Cursor order is bottom-row-first: cursor row 0 = display row 4 (bottom octopus)
+    const rowTypes = ['octopus', 'octopus', 'crab', 'crab', 'squid'];
+    const displayRow = [4, 3, 2, 1, 0];
+
+    this.aliens = [];
+
+    for (let cr = 0; cr < FORMATION_ROWS; cr++) {     // cursor row (0=bottom, 4=top)
+      const dr = displayRow[cr];
+      const type = rowTypes[cr];
+      const [sw, sh] = SPRITE_DIMS[type];
+      const ox = Math.floor((CELL_SIZE - sw) / 2);
+      const oy = Math.floor((CELL_SIZE - sh) / 2);
+
+      for (let col = 0; col < FORMATION_COLS; col++) {
+        const cellX = START_X + col * CELL_SIZE;
+        const cellY = startY + dr * CELL_SIZE;
+
+        this.aliens.push({
+          type: type,
+          row: dr,
+          col: col,
+          x: cellX,
+          y: cellY,
+          alive: true,
+          frame: 'A',
+          ox: ox,
+          oy: oy,
+          sw: sw,
+          sh: sh
+        });
+      }
+    }
+  }
+
+  // Process one 60 Hz logic frame. Returns 'ok'|'pass_complete'|'game_over'|'all_dead'
+  step() {
+    this.passJustDone = false;
+
+    if (this.gameOver) return 'game_over';
+    if (this.livingCount() === 0) return 'all_dead';
+
+    // Skip dead aliens under cursor
+    let skipped = 0;
+    while (!this.aliens[this.cursor].alive && skipped < TOTAL_ALIENS) {
+      this.cursor = (this.cursor + 1) % TOTAL_ALIENS;
+      skipped++;
+    }
+    if (!this.aliens[this.cursor].alive) return 'all_dead';
+
+    const alien = this.aliens[this.cursor];
+    this.lastMovedIndex = this.cursor;
+
+    if (this.dropPass) {
+      alien.y += V_DROP;
+    } else {
+      alien.x += H_MOVE * this.direction;
+    }
+
+    alien.frame = (alien.frame === 'A') ? 'B' : 'A';
+
+    if (!this.dropPass) {
+      const spriteLeft = alien.x + alien.ox;
+      const spriteRight = spriteLeft + alien.sw - 1;
+      if (spriteLeft <= EDGE_LEFT || spriteRight >= EDGE_RIGHT) {
+        this.edgeFlag = true;
+      }
+    }
+
+    if (alien.y + CELL_SIZE >= GAME_OVER_Y) {
+      this.gameOver = true;
+      return 'game_over';
+    }
+
+    // Find the next living alien index cyclically
+    let next = this.cursor;
+    let searched = 0;
+    do {
+      next = (next + 1) % TOTAL_ALIENS;
+      searched++;
+    } while (!this.aliens[next].alive && searched < TOTAL_ALIENS);
+
+    if (!this.aliens[next].alive) return 'all_dead'; // all dead guard
+
+    // Pass completion: cursor wrapped back to or past where we started
+    if (next <= this.lastMovedIndex) {
+      this._passCount++;
+      this.passJustDone = true;
+
+      if (this.dropPass) {
+        this.direction *= -1;
+        this.dropPass = false;
+      } else if (this.edgeFlag) {
+        this.dropPass = true;
+      }
+      this.edgeFlag = false;
+      this.cursor = next;
+      return 'pass_complete';
+    }
+
+    this.cursor = next;
+    return 'ok';
+  }
+
+  livingCount() {
+    let count = 0;
+    for (let i = 0; i < TOTAL_ALIENS; i++) {
+      if (this.aliens[i].alive) count++;
+    }
+    return count;
+  }
+
+  killRandom(n) {
+    const alive = [];
+    for (let i = 0; i < TOTAL_ALIENS; i++) {
+      if (this.aliens[i].alive) alive.push(i);
+    }
+    const toKill = Math.min(n, alive.length);
+    for (let i = alive.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [alive[i], alive[j]] = [alive[j], alive[i]];
+    }
+    for (let i = 0; i < toKill; i++) {
+      this.aliens[alive[i]].alive = false;
+    }
+    return toKill;
+  }
+
+  getPassProgress() {
+    let moved = 0;
+    for (let i = 0; i < TOTAL_ALIENS; i++) {
+      if (this.aliens[i].alive && i < this.cursor) moved++;
+    }
+    return { moved, total: this.livingCount() };
+  }
+
+  getSpriteData(alien) {
+    return SPRITES[alien.type][alien.frame];
+  }
+}
+
+// Fleet instance (instantiated here so render/game-loop can reference it)
+const fleet = new FleetMovement();
+
+// ============================================================
+// SECTION 5.2–5.4: GAME STATE, PLAYER, BULLETS, SCORING, ALIEN FIRE
+// ============================================================
+// Aliens live in fleet.aliens[] (per-alien x/y). This block adapts Phase 3's
+// player/bullet/collision/scoring/fire logic to the FleetMovement model,
+// removing the Phase 3 fleet-offset (fleetX/fleetY) approach entirely.
+
+// --- Axis-aligned bounding-box overlap test ---
+function aabb(x1, y1, w1, h1, x2, y2, w2, h2) {
+  return x1 < x2 + w2 && x1 + w1 > x2 && y1 < y2 + h2 && y1 + h1 > y2;
+}
+
+// --- Bounding box of an alien's drawn sprite (sprite origin, not cell) ---
+function alienBounds(idx) {
+  const a = fleet.aliens[idx];
+  return { x: a.x + a.ox, y: a.y + a.oy, w: a.sw, h: a.sh };
+}
+
+// --- Columns that still contain at least one living alien ---
+function getLivingCols() {
+  const s = new Set();
+  for (const a of fleet.aliens) if (a.alive) s.add(a.col);
+  return Array.from(s).sort((a, b) => a - b);
+}
+
+// --- Lowest (largest y) living alien in a column; returns fleet index or -1 ---
+function lowestAlienInCol(col) {
+  let bestIdx = -1, bestY = -1;
+  for (let i = 0; i < fleet.aliens.length; i++) {
+    const a = fleet.aliens[i];
+    if (a.alive && a.col === col) {
+      const y = a.y + a.oy + a.sh;
+      if (y > bestY) { bestY = y; bestIdx = i; }
+    }
+  }
+  return bestIdx;
+}
+
+// --- Alien shot reload delay based on current score (spec Section 5.4) ---
+function getReloadFrames() {
+  let f = 48;
+  for (const [thresh, val] of RELOAD_TABLE) if (S.score >= thresh) f = val;
+  return f;
+}
+
+function newSlot(idx) {
+  return { idx: idx, reload: 0, activeShotIdx: -1 };
+}
+
+// --- Central mutable game state ---
+let S;
+
+// --- Reset everything for a new game (hi-score survives across games) ---
+function resetState() {
+  const hs = S ? S.hiScore : 0;
+  S = {
+    playerX: (NATIVE_W - CANNON_W) >> 1,
+    playerY: PLAYER_Y,
+    lives: 3,
+    extraLifeGiven: false,
+    playerShot: null,
+    alienShots: [],
+    alienSlots: [newSlot(0), newSlot(1), newSlot(2)],
+    alienColCycle: 0,
+    explosions: [],
+    playerDeathTimer: 0,
+    playerFlicker: false,
+    score: 0,
+    hiScore: hs,
+    wave: 1,
+    wavePauseTimer: 0,   // >0: fleet frozen between waves
+    gameoverTimer: 0,    // >0: GAME OVER flash countdown before returning to attract
+    frameCount: 0,
+    demoIdle: 0,
+    gameState: 'attract' // 'attract' | 'attractShow' | 'demo' | 'playing' | 'gameover'
+  };
+  fleet.reset(1);
+  resetUFO();
+  heartbeatIndex = 0;
+  for (const bk of bunkers) bk.rebuild();
+}
+
+// --- Start a fresh wave (formation rebuild, shots cleared) ---
+function newWave() {
+  fleet.reset(S.wave);
+  S.alienShots = [];
+  S.alienSlots = [newSlot(0), newSlot(1), newSlot(2)];
+  S.alienColCycle = 0;
+  S.playerShot = null;
+  S.explosions = [];
+  S.wavePauseTimer = 0;
+  for (const bk of bunkers) bk.rebuild();
+}
+
+// ============================================================
+// ALIEN FIRE LOGIC (spec Section 5.4)
+// ============================================================
+function pickShotCol(slotIdx) {
+  const cols = getLivingCols();
+  if (cols.length === 0) return -1;
+  // Rolling shot (slot 2): fires from column nearest player x
+  if (slotIdx === 2) {
+    const pcx = S.playerX + (CANNON_W >> 1);
+    let best = cols[0], bestD = Infinity;
+    for (const c of cols) {
+      // column centre x = formationStartX + col*16 + 8
+      const acx = FORMATION_START_X + c * CELL_SIZE + (CELL_SIZE >> 1);
+      const d = Math.abs(acx - pcx);
+      if (d < bestD) { bestD = d; best = c; }
+    }
+    return best;
+  }
+  // Slots 0,1: cycle through living columns
+  return cols[S.alienColCycle % cols.length];
+}
+
+function fireAlienShot(slot) {
+  if (S.playerDeathTimer > 0) return false;
+  const col = pickShotCol(slot.idx);
+  if (col < 0) return false;
+  const ai = lowestAlienInCol(col);
+  if (ai < 0) return false;
+  const b = alienBounds(ai);
+  const sx = b.x + (b.w >> 1) - 1;
+  const sy = b.y + b.h;
+  S.alienShots.push({
+    x: sx, y: sy,
+    typeIdx: slot.idx % 3,
+    frameIdx: 0, frameCounter: 0,
+    slotIdx: slot.idx
+  });
+  slot.activeShotIdx = S.alienShots.length - 1;
+  slot.reload = getReloadFrames();
+  if (slot.idx !== 2) {
+    S.alienColCycle = (S.alienColCycle + 1) % Math.max(1, getLivingCols().length);
+  }
+  return true;
+}
+
+function releaseSlotForShot(shotArrayIdx) {
+  const shot = S.alienShots[shotArrayIdx];
+  if (!shot) return;
+  const slot = S.alienSlots.find(s => s.idx === shot.slotIdx);
+  if (slot) { slot.activeShotIdx = -1; slot.reload = getReloadFrames(); }
+}
+
+function remapSlotIndices() {
+  for (const slot of S.alienSlots) {
+    if (slot.activeShotIdx >= 0) {
+      slot.activeShotIdx = S.alienShots.findIndex(s => s.slotIdx === slot.idx);
+    }
+  }
+}
+
+// ============================================================
+// SECTION 5.5: UFO (Mystery Saucer)
+// ============================================================
+const UFO_W = 16;
+const UFO_H = 7;
+const UFO_Y = 40;
+const UFO_SPEED = 1;
+const UFO_ENTRY_INTERVAL = 1536;       // frames between UFO appearances
+const UFO_SCORE_DISPLAY_FRAMES = 40;   // how long the score text floats
+// Weighted score table: 50 (40%), 100 (30%), 150 (20%), 300 (10%)
+const UFO_SCORE_TABLE = [
+  { points: 50,  weight: 40 },
+  { points: 100, weight: 30 },
+  { points: 150, weight: 20 },
+  { points: 300, weight: 10 }
+];
+
+let ufo = {
+  active: false,
+  x: 0,
+  y: UFO_Y,
+  direction: 1,
+  entryTimer: UFO_ENTRY_INTERVAL,
+  points: 0,
+  scoreDisplayTimer: 0,
+  scoreDisplayX: 0,
+  scoreDisplayY: 0
+};
+
+function resetUFO() {
+  ufo.active = false;
+  ufo.x = 0;
+  ufo.y = UFO_Y;
+  ufo.direction = 1;
+  ufo.entryTimer = UFO_ENTRY_INTERVAL;
+  ufo.points = 0;
+  ufo.scoreDisplayTimer = 0;
+  ufo.scoreDisplayX = 0;
+  ufo.scoreDisplayY = 0;
+  stopUFOWarble();
+}
+
+function spawnUFO() {
+  ufo.active = true;
+  ufo.direction = (Math.random() < 0.5) ? 1 : -1;
+  ufo.x = (ufo.direction === 1) ? -UFO_W : NATIVE_W;
+  ufo.y = UFO_Y;
+  ufo.points = 0;
+  ufo.scoreDisplayTimer = 0;
+  startUFOWarble();
+}
+
+function despawnUFO(hit) {
+  ufo.active = false;
+  ufo.entryTimer = UFO_ENTRY_INTERVAL;
+  stopUFOWarble();
+}
+
+// Weighted-random score pickup when the UFO is shot.
+function pickUFOScore() {
+  const total = UFO_SCORE_TABLE.reduce((s, e) => s + e.weight, 0);
+  let r = Math.random() * total;
+  for (const e of UFO_SCORE_TABLE) {
+    if (r < e.weight) return e.points;
+    r -= e.weight;
+  }
+  return UFO_SCORE_TABLE[0].points;
+}
+
+// Called once per logic frame: moves an active UFO, otherwise counts down
+// the entry timer and spawns one when conditions are met.
+function updateUFO() {
+  // Floating score text countdown (independent of UFO being active)
+  if (ufo.scoreDisplayTimer > 0) ufo.scoreDisplayTimer--;
+
+  if (ufo.active) {
+    ufo.x += UFO_SPEED * ufo.direction;
+    // Despawn when it crosses the screen without being hit
+    if (ufo.direction === 1 && ufo.x > NATIVE_W) {
+      despawnUFO(false);
+    } else if (ufo.direction === -1 && ufo.x + UFO_W < 0) {
+      despawnUFO(false);
+    }
+    return;
+  }
+
+  // Only spawn while the player is alive and enough aliens remain.
+  if (fleet.livingCount() >= 8 && S.playerDeathTimer === 0) {
+    if (ufo.entryTimer > 0) ufo.entryTimer--;
+    if (ufo.entryTimer <= 0) spawnUFO();
+  }
+}
+
+// ============================================================
+// COLLISION / EXPLOSIONS
+// ============================================================
+function spawnAlienExplosion(idx) {
+  const b = alienBounds(idx);
+  S.explosions.push({ x: b.x, y: b.y, frame: 0, type: 'alien', max: 16 });
+}
+function spawnShotExplosion(x, y) {
+  S.explosions.push({ x: x - 4, y: y - 4, frame: 0, type: 'shot', max: 12 });
+}
+
+function killPlayer() {
+  S.lives--;
+  S.playerDeathTimer = PLAYER_DEATH_FRAMES;
+  S.playerFlicker = false;
+  S.alienShots = [];
+  for (const sl of S.alienSlots) { sl.reload = getReloadFrames(); sl.activeShotIdx = -1; }
+  if (S.score > S.hiScore) S.hiScore = S.score;
+  playPlayerDeath();
+}
+
+// ============================================================
+// UPDATE (called once per 60 Hz logic frame)
+// ============================================================
+function update() {
+  S.frameCount++;
+
+  // --- Wave-clear pause: freeze fleet & fire, then advance wave ---
+  if (S.wavePauseTimer > 0) {
+    S.wavePauseTimer--;
+    updateExplosions();
+    if (S.wavePauseTimer === 0) {
+      S.wave++;
+      newWave();
+    }
+    return;
+  }
+
+  // --- Player death timer ---
+  if (S.playerDeathTimer > 0) {
+    S.playerDeathTimer--;
+    S.playerFlicker = (Math.floor(S.playerDeathTimer / 4) % 2 === 1);
+    if (S.playerDeathTimer === 0) {
+      S.playerFlicker = false;
+      if (S.lives <= 0) {
+        if (S.score > S.hiScore) S.hiScore = S.score;
+        S.gameState = 'gameover';
+        S.gameoverTimer = 120; // ~2s GAME OVER flash, then attract
+        return;
+      }
+    }
+  }
+
+  // --- Player shot movement + collisions ---
+  if (S.playerShot) {
+    S.playerShot.y -= PSHOT_SPEED;
+    let used = false;
+
+    // Alien hits
+    for (let i = 0; i < fleet.aliens.length; i++) {
+      const a = fleet.aliens[i];
+      if (!a.alive) continue;
+      const b = alienBounds(i);
+      if (aabb(S.playerShot.x, S.playerShot.y, 1, 4, b.x, b.y, b.w, b.h)) {
+        const wasLastAlien = fleet.livingCount() === 1; // pre-kill count: exactly 1 alive
+        a.alive = false;
+        S.score += ALIEN_SCORES[a.type];
+        spawnAlienExplosion(i);
+        S.playerShot = null;
+        used = true;
+        if (wasLastAlien) {
+          playUFODestruction();
+        } else {
+          playAlienDeath();
+        }
+        if (!S.extraLifeGiven && S.score >= EXTRA_LIFE) { S.lives++; S.extraLifeGiven = true; }
+        break;
+      }
+    }
+
+    // UFO hit (player bullet vs active mystery saucer)
+    if (!used && S.playerShot && ufo.active) {
+      if (aabb(S.playerShot.x, S.playerShot.y, 1, 4, ufo.x, ufo.y, UFO_W, UFO_H)) {
+        const pts = pickUFOScore();
+        ufo.points = pts;
+        S.score += pts;
+        ufo.scoreDisplayX = ufo.x + (UFO_W >> 1) - 6;
+        ufo.scoreDisplayY = ufo.y;
+        ufo.scoreDisplayTimer = UFO_SCORE_DISPLAY_FRAMES;
+        ufo.active = false;
+        ufo.entryTimer = UFO_ENTRY_INTERVAL;
+        stopUFOWarble();
+        playUFODestruction();
+        S.playerShot = null;
+        used = true;
+        if (!S.extraLifeGiven && S.score >= EXTRA_LIFE) { S.lives++; S.extraLifeGiven = true; }
+      }
+    }
+
+    // Alien-shot hits (player bullet vs alien bullets)
+    if (!used && S.playerShot) {
+      for (let i = 0; i < S.alienShots.length; i++) {
+        const as = S.alienShots[i];
+        if (aabb(S.playerShot.x, S.playerShot.y, 1, 4, as.x, as.y, 3, 7)) {
+          spawnShotExplosion(as.x, as.y);
+          releaseSlotForShot(i);
+          S.alienShots.splice(i, 1);
+          S.playerShot = null;
+          used = true;
+          break;
+        }
+      }
+    }
+
+    // Shield hit (player bullet vs bunkers) — single erosion at impact point, bullet consumed
+    if (S.playerShot) {
+      const r = Bunker.resolvePlayerBulletTunnel(bunkers, S.playerShot.x, S.playerShot.y, 4);
+      if (r.hit) {
+        S.playerShot = null;
+      }
+    }
+
+    // Off top of screen
+    if (S.playerShot && S.playerShot.y < 0) {
+      spawnShotExplosion(S.playerShot.x, 0);
+      S.playerShot = null;
+    }
+  }
+
+  // --- Alien shots movement ---
+  for (let i = S.alienShots.length - 1; i >= 0; i--) {
+    const as = S.alienShots[i];
+    as.y += ASHOT_SPEED;
+    as.frameCounter++;
+    if (as.frameCounter >= 4) { as.frameCounter = 0; as.frameIdx = (as.frameIdx + 1) % 4; }
+
+    // Shield hit (alien bullet vs bunkers) — single erosion at impact point, bullet consumed
+    const abBulletX = as.x + 1;
+    const abBottomY = as.y + 6;
+    const abR = Bunker.resolveAlienBulletTunnel(bunkers, abBulletX, abBottomY, 7);
+    if (abR.hit) {
+      releaseSlotForShot(i);
+      S.alienShots.splice(i, 1);
+      continue;
+    }
+
+    if (S.playerDeathTimer === 0) {
+      if (aabb(as.x, as.y, 3, 7, S.playerX, S.playerY, CANNON_W, CANNON_H)) {
+        killPlayer();
+        S.alienShots.splice(i, 1);
+        continue;
+      }
+    }
+
+    if (as.y > NATIVE_H) {
+      releaseSlotForShot(i);
+      S.alienShots.splice(i, 1);
+    }
+  }
+  remapSlotIndices();
+
+  // --- Alien reload & fire ---
+  if (S.playerDeathTimer === 0 && fleet.livingCount() > 0) {
+    for (const slot of S.alienSlots) {
+      if (slot.activeShotIdx < 0 && slot.reload > 0) slot.reload--;
+      if (slot.reload <= 0 && slot.activeShotIdx < 0 && S.alienShots.length < MAX_ALIEN_SHOTS) {
+        fireAlienShot(slot);
+      }
+    }
+  }
+
+  updateExplosions();
+
+  // --- Fleet movement (one alien per frame via FleetMovement) ---
+  if (fleet.livingCount() > 0 && S.playerDeathTimer === 0) {
+    const wasDropPass = fleet.dropPass;
+    const result = fleet.step();
+    if (result === 'game_over') {
+      if (S.score > S.hiScore) S.hiScore = S.score;
+      S.gameState = 'gameover';
+      S.gameoverTimer = 120; // ~2s GAME OVER flash, then attract
+      return;
+    }
+    // During a drop pass, descending aliens erase any shield pixels they overlap.
+    if (wasDropPass && fleet.lastMovedIndex >= 0) {
+      const a = fleet.aliens[fleet.lastMovedIndex];
+      if (a && a.alive) {
+        const ax = a.x + a.ox, ay = a.y + a.oy;
+        // Only sweep if alien bbox overlaps the shield row band
+        if (ay < BUNKER_TOP_Y + BUNKER_H && ay + a.sh > BUNKER_TOP_Y) {
+          for (const bk of bunkers) {
+            bk.sweepAlienBox(ax, ay, a.sw, a.sh);
+          }
+        }
+      }
+    }
+    // Heartbeat: one beat per completed fleet pass, cycling four tones.
+    if (fleet.passJustDone) {
+      playHeartbeat(heartbeatIndex);
+      heartbeatIndex++;
+    }
+  }
+
+  // --- UFO spawn / movement ---
+  updateUFO();
+
+  // --- All aliens dead → start wave-clear pause ---
+  if (fleet.livingCount() === 0 && S.wavePauseTimer === 0) {
+    S.wavePauseTimer = WAVE_PAUSE_FRAMES;
+  }
+
+  if (S.score > S.hiScore) S.hiScore = S.score;
+}
+
+function updateExplosions() {
+  for (let i = S.explosions.length - 1; i >= 0; i--) {
+    S.explosions[i].frame++;
+    if (S.explosions[i].frame >= S.explosions[i].max) S.explosions.splice(i, 1);
+  }
+}
+
+// ============================================================
+// SECTION 6: SOUND (Web Audio API) — faithful 1978 SN76477 engine
+// ============================================================
+// AudioContext is created lazily on the first user keypress (browser
+// autoplay policy). All sound functions no-op while muted or before the
+// context exists. Every voice routes through `masterGain` → limiter →
+// destination, never directly to `audioCtx.destination`.
+let audioCtx = null;
+let muted = false;
+
+// Heartbeat — four-note ASCENDING chromatic bass (G-1 G#-1 A-1 A#-1).
+// Advances ONE note per completed fleet pass (see update() / passJustDone).
+let heartbeatIndex = 0;
+const HEARTBEAT_FREQS = [12.25, 13, 13.75, 14.625]; // G-1 G#-1 A-1 A#-1 (four octaves down)
+
+// Master chain nodes
+let masterGain = null;
+let masterLimiter = null;
+
+// Shared 25% duty-cycle PeriodicWave (lazy-init) for the heartbeat.
+let heartbeatPulseWave = null;
+
+// --- Cabinet simulator: psychoacoustic bass chain ---
+// Recreates the physical sensation of a massive 1978 arcade cabinet.
+// Phone/laptop speakers can't reproduce 12-15Hz fundamentals, so we
+// use multi-layer synthesis, analog saturation, cabinet EQ resonance,
+// and octave doubling to create the ILLUSION of deep chest bass.
+let cabinetSaturator = null;    // WaveShaperNode for analog clipping
+let cabinetEqPeak = null;       // Peaking filter @ 15Hz (cabinet resonance, tuned to heartbeat fundamental)
+let cabinetEqNotch = null;      // Notch filter @ 43Hz (cabinet anti-resonance)
+let cabinetEqLP = null;         // Lowpass @ 275Hz (cabinet HF roll-off)
+let cabinetBodyDelay = null;    // Short delay for cabinet body ring
+let cabinetBodyFeedback = null; // Feedback gain for body ring
+let cabinetBus = null;          // Master gain for the heartbeat sub-chain
+
+// Shared pre-generated white-noise buffer (regenerated if too short).
+let noiseBuffer = null;
+
+// UFO warble state
+let ufoOsc = null;
+let ufoGain = null;
+let ufoWarbleTimer = null;
+let ufoWarbleState = 0;
+
+function ensureAudio() {
+  if (!audioCtx) {
+    const Ctor = window.AudioContext || window.webkitAudioContext;
+    if (Ctor) audioCtx = new Ctor();
+  }
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  setupMasterChain();
+}
+
+// --- Master output chain: masterGain → limiter → destination ---
+function setupMasterChain() {
+  if (!audioCtx || masterGain) return;
+  const t = audioCtx.currentTime;
+
+  masterGain = audioCtx.createGain();
+  masterGain.gain.setValueAtTime(0.8, t);
+
+  // Dynamics compressor as limiter — prevents clipping when
+  // multiple voices stack (heartbeat + shot + explosion).
+  masterLimiter = audioCtx.createDynamicsCompressor();
+  masterLimiter.threshold.setValueAtTime(-6, t);
+  masterLimiter.knee.setValueAtTime(0, t);
+  masterLimiter.ratio.setValueAtTime(20, t);
+  masterLimiter.attack.setValueAtTime(0.001, t);
+  masterLimiter.release.setValueAtTime(0.050, t);
+
+  masterGain.connect(masterLimiter);
+  masterLimiter.connect(audioCtx.destination);
+
+  setupCabinetChain();
+}
+
+// --- Shared white-noise buffer (generate once, reuse forever) ---
+function getNoiseBuffer(duration) {
+  if (!audioCtx) return null;
+  const samples = Math.ceil(audioCtx.sampleRate * duration);
+  if (noiseBuffer && noiseBuffer.length >= samples) return noiseBuffer;
+  noiseBuffer = audioCtx.createBuffer(1, samples, audioCtx.sampleRate);
+  const ch = noiseBuffer.getChannelData(0);
+  for (let i = 0; i < samples; i++) ch[i] = Math.random() * 2 - 1;
+  return noiseBuffer;
+}
+
+function createNoiseSource(duration) {
+  const buf = getNoiseBuffer(duration);
+  if (!buf) return null;
+  const src = audioCtx.createBufferSource();
+  src.buffer = buf;
+  src.loop = false;
+  return src;
+}
+
+// --- 25% duty-cycle pulse PeriodicWave (authentic SN76477 VCO timbre) ---
+// The SN76477's pulse width was ~25-30% (not 50%), producing a harsher,
+// more nasal tone with stronger upper harmonics. This is THE critical
+// detail for authentic Space Invaders bass.
+// Fourier coefficients: a_n = (2/(πn)) * sin(πn*0.25)
+function createPulse25Wave(ctx) {
+  const real = new Float32Array(100);
+  const imag = new Float32Array(100);
+  for (let n = 1; n < 100; n++) {
+    real[n] = (2 / (Math.PI * n)) * Math.sin(Math.PI * n * 0.25);
+    imag[n] = 0;
+  }
+  return ctx.createPeriodicWave(real, imag, { disableNormalization: false });
+}
+
+// --- Cabinet simulator chain (lazy-init, shared by all heartbeat layers) ---
+// The arcade cabinet acts as a resonant wooden enclosure. We model this as:
+//   1. Analog saturation (tanh waveshaper, drive=3.0) — the LM3900 amp clipping
+//   2. Cabinet EQ — resonant peak @ 15Hz, anti-resonance @ 43Hz, HF roll-off
+//   3. Cabinet body ring — short feedback delay simulating wood resonance
+//
+// Signal flow: heartbeatBus → saturator → EQ peak → EQ notch → EQ LP → body ring → masterGain
+function setupCabinetChain() {
+  if (!audioCtx || cabinetBus) return;
+
+  // Heartbeat sub-mix bus — all 4 oscillator layers feed into this
+  cabinetBus = audioCtx.createGain();
+  cabinetBus.gain.setValueAtTime(1.0, audioCtx.currentTime);
+
+  // --- 1. Analog saturation (tanh waveshaper) ---
+  // High drive creates dense harmonics from the sub-bass sine wave.
+  // The original LM3900 op-amp circuit naturally clipped on transients.
+  cabinetSaturator = audioCtx.createWaveShaper();
+  const curve = new Float32Array(256);
+  for (let i = 0; i < 256; i++) {
+    const x = (i - 128) / 64; // input range: -2.0 to +2.0
+    // Harder tanh curve — more aggressive saturation than vanilla tanh
+    // This generates the "breaking up" analog warmth
+    curve[i] = Math.tanh(3.0 * x);
+  }
+  cabinetSaturator.curve = curve;
+  cabinetSaturator.oversample = '2x';
+
+  // --- 2. Cabinet EQ: 3-stage filter emulating wooden arcade cabinet ---
+  // The large wooden enclosure had a strong resonance around 100-150Hz,
+  // an anti-resonance (cancellation dip) around 300-500Hz from internal
+  // standing waves, and a natural HF roll-off above ~2kHz from the paper cone.
+
+  // Stage A: Resonant peak at 15Hz — tuned to the 12-14Hz heartbeat fundamental
+  // (A real wooden cabinet booms around 100-150Hz; shifted down to match the sub-audible bass)
+  cabinetEqPeak = audioCtx.createBiquadFilter();
+  cabinetEqPeak.type = 'peaking';
+  cabinetEqPeak.frequency.setValueAtTime(15, audioCtx.currentTime);
+  cabinetEqPeak.Q.setValueAtTime(2.5, audioCtx.currentTime);
+  cabinetEqPeak.gain.setValueAtTime(8, audioCtx.currentTime); // +8dB resonant boost
+
+  // Stage B: Notch at 43Hz — cabinet internal standing-wave cancellation
+  // The hollow wooden box has a phase cancellation dip here
+  cabinetEqNotch = audioCtx.createBiquadFilter();
+  cabinetEqNotch.type = 'notch';
+  cabinetEqNotch.frequency.setValueAtTime(43, audioCtx.currentTime);
+  cabinetEqNotch.Q.setValueAtTime(1.5, audioCtx.currentTime);
+
+  // Stage C: Gentle lowpass at 275Hz — paper cone + grille cloth HF roll-off
+  cabinetEqLP = audioCtx.createBiquadFilter();
+  cabinetEqLP.type = 'lowpass';
+  cabinetEqLP.frequency.setValueAtTime(275, audioCtx.currentTime);
+  cabinetEqLP.Q.setValueAtTime(0.5, audioCtx.currentTime);
+
+  // --- 3. Cabinet body ring (feedback delay network) ---
+  // A very short delay (~6ms) with low feedback simulates the wood
+  // panel resonance "ring" that follows each thump. This is NOT reverb —
+  // it's the physical vibration of the cabinet panels after the speaker
+  // impulse stops. The delay time corresponds roughly to a 160Hz standing
+  // wave reflection inside a 1-meter cabinet.
+  cabinetBodyDelay = audioCtx.createDelay(0.05);
+  cabinetBodyDelay.delayTime.setValueAtTime(0.006, audioCtx.currentTime); // 6ms
+
+  cabinetBodyFeedback = audioCtx.createGain();
+  cabinetBodyFeedback.gain.setValueAtTime(0.35, audioCtx.currentTime); // subtle feedback
+
+  // Feedback path: delay → lowpass (simulate wood damping) → feedbackGain → delay
+  const bodyLP = audioCtx.createBiquadFilter();
+  bodyLP.type = 'lowpass';
+  bodyLP.frequency.setValueAtTime(50, audioCtx.currentTime); // wood absorbs highs
+  bodyLP.Q.setValueAtTime(0.5, audioCtx.currentTime);
+
+  cabinetBodyDelay.connect(bodyLP);
+  bodyLP.connect(cabinetBodyFeedback);
+  cabinetBodyFeedback.connect(cabinetBodyDelay); // feedback loop
+
+  // Wire the chain: bus → saturator → peak → notch → LP → bodyRing → masterGain
+  cabinetBus.connect(cabinetSaturator);
+  cabinetSaturator.connect(cabinetEqPeak);
+  cabinetEqPeak.connect(cabinetEqNotch);
+  cabinetEqNotch.connect(cabinetEqLP);
+  cabinetEqLP.connect(cabinetBodyDelay);
+  cabinetBodyDelay.connect(masterGain);
+}
+
+// --- Create a single heartbeat oscillator layer ---
+// freq: base frequency for this layer (may be fundamental or octave-multiplied)
+// mult: octave multiplier (1x, 2x, 4x) — determines lowpass cutoff
+// gain: peak gain for this layer's envelope
+// envelope: { attack, decay } in seconds
+function createHeartbeatLayer(freq, mult, gain, envelope) {
+  const t = audioCtx.currentTime;
+  const dur = envelope.attack + envelope.decay + 0.005;
+
+  const osc = audioCtx.createOscillator();
+  osc.setPeriodicWave(heartbeatPulseWave);
+  osc.frequency.setValueAtTime(freq, t);
+
+  const env = audioCtx.createGain();
+  env.gain.setValueAtTime(0, t);
+  env.gain.linearRampToValueAtTime(gain, t + envelope.attack);
+  env.gain.exponentialRampToValueAtTime(0.0001, t + envelope.attack + envelope.decay);
+
+  // Per-layer lowpass: lower octaves get tighter filtering (authentic SN76477)
+  // Higher octaves get more open filtering so harmonics cut through phone speakers
+  const cutoff = mult === 1 ? 68 : mult === 2 ? 200 : 375;
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(cutoff, t);
+  filter.Q.setValueAtTime(0.6, t);
+
+  osc.connect(filter).connect(env).connect(cabinetBus);
+  osc.start(t);
+  osc.stop(t + dur);
+
+  return { osc, env, filter };
+}
+
+// --- Cabinet "thump" impulse layer ---
+// A very short noise burst through a resonant 120Hz bandpass simulates
+// the physical impulse of a large paper cone moving air inside the cabinet.
+// This is what you FEEL — not what you hear.
+function createCabinetThump(freq) {
+  const t = audioCtx.currentTime;
+  const dur = 0.06;
+
+  // Very short noise burst (simulates the physical speaker cone "pop")
+  const noiseSrc = createNoiseSource(dur);
+  if (!noiseSrc) return null;
+
+  const noiseGain = audioCtx.createGain();
+  noiseGain.gain.setValueAtTime(0, t);
+  noiseGain.gain.linearRampToValueAtTime(0.08, t + 0.001);  // near-instant
+  noiseGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.030); // 30ms decay
+
+  // Resonant bandpass tuned to the cabinet's fundamental mode
+  const noiseFilter = audioCtx.createBiquadFilter();
+  noiseFilter.type = 'bandpass';
+  noiseFilter.frequency.setValueAtTime(120, t);
+  noiseFilter.Q.setValueAtTime(3.0, t); // high Q = strong ring at 120Hz
+
+  noiseSrc.connect(noiseFilter).connect(noiseGain).connect(cabinetBus);
+  noiseSrc.start(t);
+  noiseSrc.stop(t + dur);
+  return true;
+}
+
+// --- Heartbeat: 4-layer oscillator + cabinet psychoacoustic bass ---
+//
+// LAYER ARCHITECTURE (all layers feed into cabinetBus → saturator → cabEQ):
+//
+//   Layer A — SUB-BASS (sine wave, fundamental frequency)
+//     Pure sine at 12.25-14.625Hz through HEAVY saturation.
+//     The sine has no harmonics naturally, but the saturator generates
+//     a dense harmonic series. Even if the fundamental is inaudible on
+//     a phone speaker, the harmonics create the missing-fundamental illusion.
+//     Gain: 0.22, Lowpass: 75Hz
+//
+//   Layer B — FUNDAMENTAL PULSE (25% duty, fundamental frequency)
+//     The "authentic" SN76477 tone. 25% pulse wave through 68Hz lowpass.
+//     This is the core tone you'd hear from the original cabinet.
+//     Gain: 0.16, Lowpass: 68Hz
+//
+//   Layer C — OCTAVE UP (25% duty, 2x fundamental)
+//     One octave higher (24.5-29.25Hz). Critical for phone speakers — this
+//     range is more audible on most phones. The ear uses this + the harmonics
+//     from layers A and B to reconstruct the missing fundamental.
+//     Gain: 0.09, Lowpass: 200Hz
+//
+//   Layer D — TWO OCTAVES UP (25% duty, 4x fundamental)
+//     Adds presence and "bite" on tiny speakers. Very quiet in the mix.
+//     Gain: 0.05, Lowpass: 375Hz
+//
+//   Layer E — CABINET THUMP (noise impulse through resonant 120Hz bandpass)
+//     Simulates the physical speaker cone impulse. Like the "click" of
+//     a kick drum beater — tiny but adds punch and definition.
+//
+//   Envelope: 15ms attack, 120ms decay (softened from the original 1ms/53ms
+//   for a footstep-like thud that lets the cabinet resonance ring).
+//
+// CABINET CHAIN SIGNAL FLOW:
+//   All layers → cabinetBus → saturator(3x drive) → EQ peak(+8dB@15Hz)
+//             → EQ notch(43Hz) → EQ LP(275Hz) → body ring(6ms delay)
+//             → masterGain → limiter → destination
+function playHeartbeat(noteIndex) {
+  if (S.gameState === 'demo' || muted || !audioCtx || !masterGain || !cabinetBus) return;
+  const t = audioCtx.currentTime;
+  const freq = HEARTBEAT_FREQS[noteIndex % HEARTBEAT_FREQS.length];
+
+  if (!heartbeatPulseWave) heartbeatPulseWave = createPulse25Wave(audioCtx);
+
+  const envelope = { attack: 0.015, decay: 0.120 };
+
+  // Layer A: Sub-bass sine — heavy saturation for harmonic density
+  // This is the secret weapon. A pure sine at the ~12-15Hz fundamental has
+  // zero harmonics. Pushing it through the tanh saturator (drive=3.0) generates
+  // a dense harmonic series (24, 37, 49, 61Hz...). The brain hears the harmonic
+  // series and reconstructs the missing fundamental (missing-fundamental illusion).
+  {
+    const osc = audioCtx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, t);
+    const env = audioCtx.createGain();
+    env.gain.setValueAtTime(0, t);
+    env.gain.linearRampToValueAtTime(0.22, t + envelope.attack);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + envelope.attack + envelope.decay);
+    const lp = audioCtx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(75, t);
+    lp.Q.setValueAtTime(0.5, t);
+    osc.connect(lp).connect(env).connect(cabinetBus);
+    osc.start(t);
+    osc.stop(t + envelope.attack + envelope.decay + 0.02);
+  }
+
+  // Layer B: 25% pulse at fundamental — the "authentic" SN76477 tone
+  createHeartbeatLayer(freq, 1, 0.16, envelope);
+
+  // Layer C: 25% pulse one octave up — phone speaker carrier
+  createHeartbeatLayer(freq * 2, 2, 0.09, envelope);
+
+  // Layer D: 25% pulse two octaves up — presence/bite
+  createHeartbeatLayer(freq * 4, 4, 0.05, envelope);
+
+  // Layer E: Cabinet thump impulse
+  createCabinetThump(freq);
+}
+
+// --- Player shot: original arcade turret-missile sample ---
+// Plays the real recorded 8-bit/11025Hz WAV shot through masterGain.
+// The decoded AudioBuffer is cached so decoding happens only once.
+let _playerShotBuffer = null;
+
+function playPlayerShot() {
+  if (S.gameState === 'demo' || muted || !audioCtx || !masterGain) return;
+  if (!_playerShotBuffer) {
+    try {
+      const bin = atob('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QS9Jy/cbJpHO2x4Qm+CYLHTLsSUcxuNSL5nHeyxn24IqqcV4NCm871Axtc5ELaPEpiMl47QpXN2qKWXTrC4ox981PIrathtqyYIxMbzqcy6Jy1gxrsR3NUHS0h8gwtZIM8bHMiun0E8yvM1VMYjBoCsh2dxPN2fOxyQx270pTNXGJCa32GM+WcrqLyinxl4ttsJaPEXW2ixN0rwhLYvVzSQy2b8qK7nXWkVkzNwiPdC6KSWozoA5cc2sKUTcozJTztcwKaLCfD5GvuBBO824KTTQxz0xkcpwPZPKji9pzJMtZM+cL1nOsCFqzXRAVcXaPjt8yLMhXM+JMW7Cqig726gvXc66JzSV1bglQtG/LSrKuDJJheC6I3C/li0qyc5GPqDCdjxpz6wuQ83DLEjOtSwxtchrQnTGriszpNh5M6+zWT1f0p41ZM26JzOpzndBWLfTOzzIsDs9dMu+KUvUsS47xcRBRKTDaTmotVdCbcm/KDPAwnhAUM3LMjbDtk9JY9K+MlPLwC04rrxWQcSwLk/QqTFEwcZkRlTKxyxBfc+1M1HIvi88rLhUQ7y5VEGQw2tJb8LOPD2VuG88p7FoRVDOwDpPx603U4zNrx0vtbhOU2bDzDZJa8a7L06QzYI8Xr3BQkFyxJg0h7aJOkTPxE5FmrZdSZ27aE1nts9FSMCqQD+msVpVabzMQ0vGq0BMaMbLQUl5vrErSJ3FpzJByqRCWJHSij9fuL5KRG+/uCpHyaw5UpXGri9Au7RHV8GfOFLDrT5SuLNLS5y4aEWUtWlKdMCyMkiot2FMi7KWM1zEmTdQw7dBV8OTQlmnv2hMbL+iNVK9skNPdcK9MEaWuXRFoaZrTlnEuTlWwKQ+Uqm2YEydqnlBcr11TmyrxXQ8c7R9R2G9tTxZw6I/TJW4eEaiqFBUm7hpUG6vuERTlrGYMUe7r2BPYbi1R1Sqq1ZUg8CnNE2nsm9LW7O5V1GNs3JTba28VVJwuqo3W8CjPE6dtW1UirmVPVOrtnVKWMGuQ1Z4v7Q0VaiuWlK0nFVVb8GkQWOtsGtHYLuiQWK4o0hauaVIU5yve0l0vYVQc7yfO1aFxZ0/bbadOlKdsnlLXJXCg0RXn7ZqTXmzh0prtKBBW6mpaE5js61JX7mgSlmAtqM5Xb6fRlavn1JikrqZP1O0plZYkKt5Umq4pEpdnatoVIG1lEBcisCmN1e4mEZdn7BpWJugclB8tXpSf7OWQlitq1del6uFRWq5g01njcWJSX+nhEZWo7FpWYarhUpquo9NaaymT1iOqnpQaZK+h0dfrpxJYn66n0FajbKLS2WtnEpinKh7S3Owj0VluZFLareVS2GgpGBgp5plUoymZGR3n7NcXoKwmz9WnaRoXIWvj0hmqpZVY6OlZFtwlbl1UIGib1eMpG9cjqOATnGwjUxiraJqW3KzlEppo6NkWZGZY2SIsX9Wcoq4iUVeo6BdY3qxnEhelqRtYIirg1Jpk69pW5eWaGBrkrh2WJCYbF93sZVIZnywpVRgiKWCUGyrl1JojaqFU2eWrIJRZKmdYmNxqZ9Va5aieFdwq5dNZ6mQXWaLsnxec4W1hk1mopldX3KmllBpkaNyWpKTZGWDq4pPa4CymE5fh6OCVnOnj1hsmp51WWyqmVlmmJRwY3Gtklptj6p5WWyPq4JSbKqLUGuCrZ5Van+pmVBllJptZIigeV51o5NdaZGgbmR3oJ1gZ3Wok1Fpi6WIVmeemmVpk5xzYnScmVtroZFdbXSTrmpqdoqoa1+JlXRgcqOUXWuFo4tTaaCTYG6ZkmlpdY2thVRxo4RWbX6llWFsf6aSUWySimdrmZBobYSkgmF0mJVmaoGkiVNpjaB9YG6Mp3lldJuRXmyHn4RYbIqlgl52oIlbbIqcgmFyoI9bcJaNZm2WkWhslo5tbH+jiFtuhqGEYHCUlW9lgpl9Y3GJqIhabI+Yc2p9mYpdepp/Y32ed2d0iqd6YXOVkWlsiJJxbXaFrIVdbYuWcWyGk4BhcJeTaXN+jplra3qUk2Vsgpl/ZXiUi2pxf6CLYW2ImHtpfpqKXm+LlXtpd5iPam6HknppdpmPbHF0kZFpb3yZh11yloZmdXyUlm1we5eKYHB8mI5pcH2ahWZ0fpqRbG9zjZZudHqFnnNvgA==');
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      audioCtx.decodeAudioData(bytes.buffer).then(function (buf) { _playerShotBuffer = buf; playShot(); });
+    } catch (e) { /* silently ignore decode errors */ }
+    return;
+  }
+  playShot();
+  function playShot() {
+    if (!_playerShotBuffer) return;
+    const src = audioCtx.createBufferSource();
+    src.buffer = _playerShotBuffer;
+    const g = audioCtx.createGain();
+    g.gain.value = 0.8;
+    src.connect(g).connect(masterGain);
+    src.start();
+  }
+}
+// --- Alien death: original arcade invader-killed sample ---
+// Plays the real recorded 8-bit/11025Hz WAV zap through masterGain.
+// The decoded AudioBuffer is cached so decoding happens only once.
+let _zapBuffer = null;
+
+function playAlienDeath() {
+  if (S.gameState === 'demo' || muted || !audioCtx || !masterGain) return;
+  if (!_zapBuffer) {
+    try {
+      const bin = atob('UklGRhQQAABXQVZFZm10IBAAAAABAAEAESsAABErAAABAAgAZGF0YfAPAACBY2ek1oEfacx2N1yM4Zg9VJq4ZUuB0YcvXn3PpkhPh8N2RHrNiEBqj61pNnrIhUpq1+xbK1SjcyJRltG4xr9xXwwAT6dveO7//3YAAAAAAFns/////74AAAAUqqGJ////tSUAAA8APKf//////zwAACk8LIDT////ljMMAAAKiMnQ7P//0QAAAA8QH4D//////JAAAABNREur////6Ys1AAAJak170f///5JEBwAAAIimn9v///9SAAAAAABR1uHl////cwAAAEs/L37R////3nc2AAAAcIVnuf///96ISgAAAGZgYrH/////v3cAAAAsfXR63v///+xiMgAAABGB0KTC////xhMAAAAAKJrNv9H///+TShQAAABwjHe0////7NN6AAAAIVVRe8///////4QAAAAdHyFzuP//+P//4iEAAAA3LDqA1//z////4iQAAAAMH2Kq6OHk////jCcAAAAADWDAwK7y////zzIAAAAAAEaV6MC/+P//7IwoAAAAABh20Kej4P///9GJPwoAAABYeHOZtf3//+Tv21cAAAAAFjaCzMix7v//59CJSwAAAABeaXCy4czX////yXAsCgAAAFtlc6fW9ejY///hlj8XAAAAKGVxjMbYxtv//+m0iVERAAAAQE5smsXw1M/p///RkEckAAAAFmdqiKrI+N3U6f//w3AlBgAAABt+gIutvuDz3dbp/92QNgIAAAAAQ5qxoa2r1vrd0+HzzHowCQMAAAJLmqegscraw8Pd+eu8j2k1AAAADz9PhabK166gv/DlzcjPzG0UAAAAABNZpK6jqLvYt6vK0/DUq5pxRAAAAAAQNnOYyNaynbDJwLHD2tCoiFc3AgAAADdNbJi008amqrvDtbnN2q6VhFs8AAAAA0BYbJ/GxbWnscKtn7i+1sqgmYxnIgAAAwYTR3OmzLiqt8WmkJi0zMKutLmdhGA8JAAAABhOaX2cucqxqKi1qo6atMm1p6irqoBVLB4QAAMWOniJla2wwrmknJyqkoihub+rnKOojmxUPBEABx0wN1WAq7ersruyoJOYoJKFlai8qpqfn5yCbWBEFwUNFzJHUWqSqLy/rauorqGLi5OQhI6fsK6gmZaTloBtWzUsIg8YKEZSYH6VtLiyra6xppCQlZaJfoGPlZmco6iVi4iHiHZqXEouGh8sNzxLW3eSnKatt7eooZ+fnI6Lj4+EgIKLkImPmKOgk4yFiIF0cHZwWUQyLjU1OkNUaWlxiJyqq62wsaegmZmYjIuOjIyChIGJhYCAh4yOj5OWkoiCgX6AdG9xeHdXLg0ABjVgi6HI//+uUjo3advQUkdGcOvMT0ZHeO/PT0RDdvLMTkFBcPLPTkA8bfPTTTo5Z/XYUTw6Y+jhUjU6WN3sYjU6Uc36djM3SLf/izM5P6f/pDc2OY//vzo1N3P/1kszN2Do82AsNk7I/4UvOT+j/7E1Nzd6/9dALzNi7vViLjxLv/+WLjU3jv/JOjAyZfPzWywzRr7/mC42OoH/1EQrMlze/3QrNj2k/7szLjVm+PZeKTZBsP+uMC42cf/sUSg2SLH/qC8wOm/89VkuM0ew/7QyLjZl6/9qKTZAmP/PPyczWMr/jCgwN3j/8FIoNUSj/78zLjJe1v+IKDU5eP/yWCk2Rpz/zzwrNVW+/6YuLzxl3v99KTA9ev/zXyUzRpD/3UMpNkuk/8g3KzVUuP+xMi45X8n/nC8vPGXY/4ssMj1w4P9+LDNBceX/eicwP3Ps/3gvMEB35/92KzJEdOX/gC4vQ3Db/4cvNT9szf+aMjA9YsD/qjIyOlyt/8M5Jy5Nlf/QQSIzTon/6U8pMkh46P9wKy9Dasn/oC8vPFyq/8g/LjdSjv/yWzAyS3bU/5IwLz9lp//JQC85VIjz/WosN0dvvP+xNy83W5L881wvNk1xv/+oNjA/XJD682AzMkpquP+5OTA2V4Xp/3QyM0FppP/WQzA1VHbI/6A3MzpfjPL8bDAzQ2Wf/9hHMjJRcbT/uzkvNVh6zf+ZMjA9YIfi/3szNUFikPLwZjAwSGeS/+hUMjVKZ5z/3lQzNk9qn//gTjU2S2qa/+JVMzZLaZj/5FkzNkpqk/XuajIySmeL5/p+NTVBZYHQ/5M2NT1beL//sT0vOVdzpP/TRzY1Tm2S8/BsNzdBaYDK/5w6Mzpic6v/0EozNU9wj+T9gDczQGZ6tf/DQzA5WW+P6fl7OjdEZnew/8NIMzpUcIjY/5Y3Mzxcc5/95WM2Okhne7L/w0Q1PFFxiM//pD0zOll3kOH/iTo2QF53mu/wcDY6RGd3nPbgYC4wQWV2n/bgXjI3QWp6n/jdYzM3RGl+nPPkbDczRmV6mufygDc3QWJ3kNf/mDw2P1t3iML/tUAzP1Vtfqv/2l45Okdsepnh9Yw5M0Nedoi7/8BKNTpSbX6a5faCOTlDX3aEt//FTTY8Tmp9ltb/mT02P1h0fqby4nA6MkNgeIi0/8pPNjdHZnqOw/+1RDU8T2x9kMb/q0MyOVVsfpDK/6hBMjpVcICSxf2tQzI5Uml7i779uUgyOk9sfomx+c9cOjxIY3eFoeXsgjozQ15xfpPG/K5DMj1UaYCIpPPbZzo1Q2B0gpLG+apEMj1Pb36Fo+flfToyQF9wgYyx+MpcOjZIY3aEk775u0s1OVFqdoWQyP+wQzY8UW17iY/F/K1HNTxRanaJj776u002P01md4WQsfDKYzY2SmJ2hImk4OiEPDA/XnN+jJjD+bJINzdObXeHkKjh5IE/Mj9bcIGLkLzvyFw8OUdld4WPlcX5tEg1OUZlcYGIkMXup0QyN01mdoWMlsXwqkY5PFFmdISOj77wu1c1OUhjdoSPj63l1Hg8MkRbc36IjJzG76hINzpPaniFi4+o4NqEPDBDW3B9hY+SsOjMbDczR15xfouQkLXow2c5NUdfcIGMjI+u4sxzOTNHXnB9h4+PpNHgkkAzPE9se4WMjJa45btZNjZIYHSBi4mOoMXlnEQzN05qdoKIjJKhzN2VQDM/T2l4gYyOi6DK3ZxANTxLZniCjJCQmrzgslk3NkZfdH2Jj46OpMzYkD8zP1RmdoKIjI+Tq9bGejwwQVhwdoSLi4uPqNHKgDwyQVdpeISLi4+PoMbUmEY2PE9ldoKJiYmOkq7QwnQ5M0dZb3uAiYyPk5Kx07htOTNGXG97iImJj4+Tq8rGgD0yP1VseISLjI+PjJi40KNZNjZKYHCAhIyLj46MnbjNn1Q6NUhidIGLj46SjImTsMm0bzkzRlxvfYSMjpCOjIuat82dVDYzRlxqfYWIjoyJiIeQtMijYjcyS1lwfYWLjI+Mi4mHnbzDkEs3N1Fjc4SJj46Oi4yIiJm4xZlUOTdNYnOAiY6MkIuIiYuOobm5i0o2QE9mdIGLi4yQi4yIh4iWsMChYDo1TWBze4SOi4uOjoeJh4KWsbygZTo2SFtveoeJj46Oi4iJh4KFmbC5lVc9N01ecIGHi4uOjIuIiYeEgImhsreESzU8UWV2goiMi4+Mh4iJgoGEgIyntadzRjZDVWx3iIiOjouOjISHhIKCfoCTqLecakQ5QVxqe4SIjoyMiYuFgYWCfYKCfpKnsKBxRzdBV2l3hYuMjImMi4KFgoGEhIB+gouap66OX0M5SF9vfoSMjoyMi4iJgoeEgICAfoJ+hJajraF2TzxDVGZ4gYeMjI6OjISHgoKFgYB+goJ+fYKJnKOqkmZKOkhYbXqCi4yMi4mIiYKHhICBgISAfoB9goKAh5afo6N9W0E/S19ze4SMjo+Mi4KEgYCAe4GBfXt+fn59gX19fX6Hj5qfnYdmTj1HWWp4gYmLj46Oi4uIhICFgICEgH6Efn6CgH5+foCAgH2BgouYmJyWfmNSQUZZaniFi4yPjIuJi4SIhYGAhYGAhIB+fYKAhIB+gn5+fn19fX6AgICAgIGOkJaTkIVsW09GTWBqe4WLkIyMi4mLhJmwd2ZxcXSCpnpjgnGEpnZngm+IpnNpgW+EoHhmgHOCoHhlgW2Co3dpgG2CpHRlgW+CpHRsgW+An3dwgW99nXh0gGp+loJ7eG94i5J+cXR3hZl+anhxhKB6ZoBtfqNzb4Ftfpp9d3tveIuSfm14dIWkdmaAbX6jd2yBb32Vgnt2c3qEn4BsfW+EpHZtgW99loSAd3B3hJ97aoBvgJ94dn1weouWfm99c4GkdHCAb32QjoBxdnSCpHhqfnN+kot7cXp0gqZ2aoFwfZCPgXR3doKgdHR9dH6FmoBtfnSAmX54eHZ4hKZ6bX5weIiLfW1zdnuaenR4cHqBo3dse3F9iJh+cHp2epaEfXd0dIKdd3Z7dnqEn3htfXN9iZx7b3t2fouOgHR3doCThHpzdnuAmIB4fXR0hJl4eHt2eoCdend9d3uBn3R0fnd7gZ90dH53eISfdHZ9d3iEmnZ2e3p7gZl4eHt2eoCYeH19dHt+kIJ4eHF6fpCJenZ2e3iHk313d3p4hJp6c3t2d4Sad3F7c36Eknp9enN6fYmPfnd3fXiEmnpzfnt6gZl6d313e36Ljnt3d312hJp2dn10fn6MhH17dHt4hJp6cXp2eoCSfnt6c354hJl0dHt2eoCOgXt9dHt4hJl0dIB0fn6LiXp4d3p4hJV4fX10gXqBmXp3fXeAe4iQgHh2e3uBjn56fXeBdoSVd3t9d4F6gZl4eH13gYCBlnp6fXiBfYSLenh3fX2BjImAeHh+fn6JiXt6fX1+gYeJgHh4e4CAiIl+eH19fX2IjIB4fX19fYSQgHN3dHp7gZB2c312fniCkHZ6gHSAeoGMeH19d4B7gYiEfX16e4CAgY97en17gH19jnh9fXuAgICEiH56fXuAfYGPdn19e4CAgISIfnp9e4CAgY53fX17gICAgYl+en19fX6Bjnp+fXuAfYCBjnd7fXt7gICBiX19fXuAgICEgnt9fX1+fn6Ifn19e3uAgICJeHt7e32BgICJeH19fXuAgICIe3uAd36AgICIe3uAe3t7e4GIe319d4CAe4KHgYJ4fX19fX2Bh319fX17gICAiXh7gH2AgH19hH19fX1+fn5+foh+eH59e4CAgIh7fX17gHuAgICFfn19fXuAe4CFe319e4CAgICAh3t9fX19fn5+god9fX19fX5+foKCfX19fX5+fn6CgX19fX1+fn5+hH19fX1+fn5+goJ7gX19gX19fX2BgX19fX1+fn6CgYJ+fX19fX6BfYGHfX2BfX19gX2Bgnt9gX2BfX19gYGCe319fX5+fnqBgHt7e3p+en6Ae4CAgHuAe4CAgICAgYF9gX19fX1+fn6CfX19fn5+foCAgIF9fX19fn5+fn6CgX19fX2CfX2BfYGBfX19fX5+foJ9fYF9fX19gn19fX2CfYF9gYF9fYF9gX2BgX19fX2BfX19foCAgX2BfX0=');
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      audioCtx.decodeAudioData(bytes.buffer).then(function (buf) { _zapBuffer = buf; playZap(); });
+    } catch (e) { /* silently ignore decode errors */ }
+    return;
+  }
+  playZap();
+  function playZap() {
+    if (!_zapBuffer) return;
+    const src = audioCtx.createBufferSource();
+    src.buffer = _zapBuffer;
+    const g = audioCtx.createGain();
+    g.gain.value = 0.8;
+    src.connect(g).connect(masterGain);
+    src.start();
+  }
+}
+
+// --- Player death: original arcade player-explosion sample ---
+// Plays the real recorded 8-bit/11025Hz WAV explosion through masterGain.
+// The decoded AudioBuffer is cached so decoding happens only once.
+let _playerDeathBuffer = null;
+
+function playPlayerDeath() {
+  if (S.gameState === 'demo' || muted || !audioCtx || !masterGain) return;
+  if (!_playerDeathBuffer) {
+    try {
+      const bin = atob('UklGRj8iAABXQVZFZm10IBAAAAABAAEAESsAABErAAABAAgAZGF0YRsiAAB4d3d3eHiBgoWBfXd3d32Ah4mFe21jW1xldIeMj4J7aWBZXGlzdHh3goWLlaOrrq2hj4VzY09IS09SV2d9j4uJiZWjraiZhW9pam13iZWMhYWPmqi3u7y4raOPcUsnBQAAAwkTLlJpeIeLkK3D0NPKv7W1yuz///////DUwKuCVS8kKSUhKzkzIQMAAAAABQkYQ3idscne7/r27NjAn2UpAAAAAAAAOmeBocDa7/LduKOdnZ+joYFRJREHEyk9WYuyw83KuKGZnaG1u7GklaHF9v///////OKtaScAAAATR2WFqLeuo4txY00vHyQpJytNfZqVgF9BOU9jgqGtwN32/+u1czAAAAATOnOr2Nixd0MrJx8YEQwPG0+V4v/////////wz51NAwAAAAAAAClIT0NDX3N9gHh9k7ze////////+f//////yoxVHQAAAAAALnGBcU8pERs9T1xnZ2pzfZrU////////3qNzVWCAo8DPw49IAAAAAAAAAAA1h8n//////963kGo/AAAAAAAAAB2FwNTP2PX////5083d+v/////UjGpph6fD2tjApIdzaWBcX2dtd3NVLw8PL1dzh5WfvOj///////////+3ajcRGzpXga7a79ehXx8AAAACESdXgZOdqLe8qHNBHx0hHSQ1PUFGVVxSUks6KTA6SGeVwOXv4smkkI+TiXdnV1Vzod3///bs2tC3loBvZVxjdIeQlZ2jpKSnn5qao623u7u/u7GnoZaJd2plY2NgZ2ljXE9GRkdLTU1SZXuJkJqjrrGtraGZiW9SNR0WHSU6V2p3hZWjra6kk4mHhYeLh3hfSEE6QUtVY3eCjJOPh4mZqKiroYt7anGHq8/r///////dmk0RAAMuT1tneIB3cVxGMx8RBwwbMFGCu9TKq4txanR3gYyMmau/w62CXDkXDRYkOmOPsbedd1VHTVlbT0dHT3er2P//+ezh08q/rY9SEwAAAAAAAC5IT0NGX3F7e3h7kLLN8P/////27Pb////8zZZlKwAAAAAAMG17aUckDxg6TV9nZWpxgJrU////////3qNzVWCAo8DPw49IAAAAAAAAAAA1h8n//////963kGo/AAAAAAAAAB2FwNTP2PX////5083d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b1I5Hw0AAAAAAAAAACE9T19pfaHD5///+uHApI+Bh6vi//////nAez8JAAAAACdxt+z//+uxgmBNLwMAAAAAAAAAPZnN1MC3w9fs/OvJrZ2HWzUnJR8bGB03b7f///////b26MWWb1c6N0Ztrvn///////zQk1UXAAAAGEiAq7WopKOkp514QQ0CDRgdNVV7jIBcRk1jbVxHPU19t/D////oxZ+WnZB0W197ncXi69qylYJxZ1tXUVFSVVxjZWpXNy9IY21qc5O/5fDUsp+rrZ+AZUEzMEh0kKO/6P/////Uk1k5OUNXfafNz7yomoFSGwAAAA1GeJ+rmndXKxMYJR8MAAAAGD10rcnY3tDJ0+H1///85cCQb0cPAAAAAAUXSI/X////9uvs///ntYBPLxsdM2eu9f///+jKq4FcQzVBc6vd////2pNVNS46T2BpZ1UlAAAAAAAAAAAbM01pnc3n9fDl5/z/////////2olIFwINQXOJnbe/p31NGAAAFiUwTXuntbvF1Nra0MCnj2MnAAAAAAAAE2qTloJze5+/yr+on7fa////////2sOymnRbRi4vSGp9e3iCkKGuo4V0Uj9IW2BVPy8hMFd7kK3Q5/z//+zQspaJhYKPte///////890QSURAAAYP1FZandqRhcAAAUnN0hlc21lamlbTUElCQkTGB85aaHQ4d7d3d7Pp3RXRzpIb5nA4ezlvJ+Qi4dzTy8uR1tneIBxcX2Ln7fAuK6dma7N5f//////////57uhiWNNQz8uDQADHS4vHw8ACSlLX3eWq8De9vno4t3DoYdfOREADBckMFWJuOX56MWjdFdSWWd3gYBZJQAAAAAAAAAMP3GkyeH//////97GspmTna28rZmCZ1JHLxcDAAk1dKO808+1o52Vk6e/u599VTclJUiBp7WxrbzGu7KjgVxHRjkwOVd7hY+Lgn1xY217eGNDHwkAAAcraq7Q1NDY6OfNqJmdq8DPz7uPTxMAAAAABzp4oa68z828qI97fYKBalVRSEE3MEZ0p8PU2s3KuJ19X0tNbZ/X9fDnzaN4Y1dHNys1XJPF6//816iJdGdSJAAAAAAADFydytPJv7u7u7iuo5mFcU0WAAAAAAAAIUZqnd3////87Pb////n2MmympaZj4WJqMne2sCrfVEuJx8PFiQvLj1PW1ljb3SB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rqSfnZ+hn5+Te2lfXF9bT01XUlFSUVFXV1dfaneHkJmnuLu4tbe7u7exq5V3Y0swISEzUW+CiYJ7b2NpbW1tamVnaWNcVVtxjJCVjIB7fYuhqKOfoaSjmYmAc2pfVU1HTVt0la64q5N4ZVJZXGV4h4mBc29pXFdbX2dvc3h9e4B4cWNbUllvjKSxrqidj4VzZ1VLR0dLWXeVu9jn4c3AsZ2HeHh3d2pgVUs6MDlNaXuBfXdzfYmWpK6xra64xtPY18atmYV4ZUs/Pz1HWWlvampxgYyTi31xbWpvc3N4d3NqZWBtgpmuuKeWj4B0Z1tfaoGVmpOPgG1XR0FGUVxthY+PhYCAc3RvamNXUUtPY3uWqKutp6GdkIFzbWNSUVFRTUE/Q0hVW2BfYGBpe4eTo6GjmZCPmaS3w7+3squah3RvZ2Vvd3txamlqZ2NfXGd7kJqamZmWlZmhmpaVlY+FgIB3al9fZXOCiYyQi31xZ2NbVVJNR0tXW2NvgYyVoZ+an6OdlpCJhYKHkKe7v8PGxsW3nYJlT0dLXG2Bi5OLgGNXT1FPRj06Rk9cbYKTmp+ZjIeBgHdtampxb2dnX1lZW1lbZW90jJadnZqViYeFh4mVmpaMgHdvamlvgImPlZ2fmZaWlo+FeHdtbXiHmaSrraeZgm9SQzcwJyc1Q01jdIeQlpCCgH19fX17al9bTUE6Oj1DT1lpeIWPpLG3u7exsrfDxcC8u7Gdh4F0amNlb3iFi4+HfWNZVVdSTUNBP0NHUmV9k5qZk5CVmqiusaeWi3dnV1FRV2Nqc3RxcXuAhYKBgICLmaOjp6SdlZCMiYF3b2BZWVFSVVdganNvbWNlZ21vcW90dHuFh5OdpKSnp6Shk4mBeHd3fYGAgH1vZ2BfaXF4fXt4dGlnX2Bqd3h7c2ptbXF0fYKBgIGCgoCAhYmLh4KBgIKLmZ+hoZqPhXt0bWp0gYWJjJCMgnt0dHd9gIBzZ1tPSEtSXGdteIGJjJadpKSdk4uHfXFqY2VgX19jcXd7gYeMk5WQjImBgoeQn6GdnZOJfXt7eHt4dHd9fX2BgIB7eHd0b3Ftam1veICBgYWHj4uLjImAe3dxamppaW1tcXd7gouMkIyHh4eHgoGAgoCBfYWCfX13c3R0d3dzcW9xdHd4eHR0b3Fzd3R0c3N4fYB9fX2CiYuJh4eHiYyQj4mCfXt3c3N0e3uAfXdzcW93gImJiYeCe3d4gIWCgoB3c3R0eICBhYKAfXdtZ2VfW1lgY2l0gYuQlZCJgoB4dHRvaWNcW1VZXGNpc3SAhYyQnaSop6GamZmfoaOkqKOai4l9c21pbXN7fYKFgHNtaWlnY19bV1lbYGl3gIKAfYCCjJmdmpaPi31xZ2BjaW94gIGAgIKChYF9fXuFkJman5qWj4uCgntzcWVcW1lcX2Nqc3Rzc2ptbXFxc29zdHh9hY+Wmp2hoaGfk4mCe3t7gIKBgXt0amVjaXN3e3h4eG1pZWdteHt9dG1tb3N3gIKBgIGCgoCChYmLh4KBgIKLmZ+hoZqPhXt0bWp0gYWJjJCMgnt0dHd9gIBzZ1tPSEtSXGdteIGJjJadpKSdk4uHfXFqY2VgX19jcXd7gYeMk5WQjImBgoeQn6GdnZOJfXt7eHt4dHd9fX2BgIB4d3RzcXNtam1xeICCgYWHj4uLiYV9eHNtZ2dnZWlpanFze4eFiYeAgoWJi4mHh4KBfYGBgIB9fX19gIGBfXRzdHNxb2dpZ2lvcXN0dHR4hYWFh4ePmZmVkJCLiYeLiYF4eHRvaWllam93eHdzc3F3gIWFgX1xaWNncXuFhYKAdG9qZWNlaW1vd3t9fYKBgICAfX2BhYyQlZOLhXt4b21nY2NgY2dvfYmJk5CQj5CTk5WWj4eBd3h0d4CHkJCTjIyHfXhtZWVqbXOAhYeJh4WFhYKBfYB7c21nW1VPUl9ncXR0dHd7hYGChYKFiYuPlpmdmpOLhXt4eG9ze4GAgoGAdG9paWdlaWdlaW93fYeJiYKCgICAgH19dHNqaWppbW1xcXN0e4WFiYWHgoeChYuJjImJgHt7c21pbXF7gH2CgYCAgICAgH19fX19gYKAgH19gYGCgoCAfXdzb2ptdHh7gYGAfXh7fYCAgIB9gYKJiYuMi4uHgoKAeHNzb3F0dICCgYKFgoKAgH19fX19e3R0c3Fvc3R4e32AgYKFhYWHhYWFh4WFh4uJh4F9e317gH2AgIGCgoJ9fXRzc3N0cXNzc3iCgYKBfYB4eICAgH2BgYF9dHFpaWlnam90e4WLkI+LhYB9fYCAgICAfX10c3NxcXN0eHt9gYGAgIGBfX19dHd7gYCAgICAgIB4eHd7gYCBgoWLi4uJgoWBgn17fX10c3h7gYB4d3d4e3h7e3d7d3uBgICAgICAfX19fX19fXd3e3uBgICAgICAgIB9fX19fXh4eHd3eHuBeIGAeHh3d3t3e3d4e3d4eHR3eHt4e4F4e3t7gYCAgICAfX19fX19fX19fXh4d3uBgICAgIB4d3uBgICAgICAeICAgICBgYGAfX19fX2BgX2BfX19fX19fYCAdHR0dHeCgYCAgICAdHR4gYCAgICAdHR0dIKAgICAgICAgH2BgYGAfX19fX2BgYeFgYB9d3R3e4GAgICAgICAgICAgX19fXRzdHR3goCAgICAgICBgYGAgH19fXR3dHR4dHh4gIGAgIGBgoKCgYB9fX19fYKCgoWFgYGBgYB9fX19e3h3d3RzdHF0dHt9gYGAgIGCgoKBgIB9fX17gHh3e3d7gYCAgIF9gX19fXt4eHd3eHh4eHR3eICBgICAgYKChYWHhYWFhYWFgIF9e319d314fYCAgIB7e4B7eHd3dHNzd3t4goCAgYF9gX19fX17eHh4d3Rzc3R3e317gYCAgYKCgoGBgYGBgYGAfXh4d3d7gYCAgIGBfX19fX19fX19fYF9fX19fX19gX19gYKCfX19fX19fYGCgIKAfX19fX19fX2AgIGCgoKBgH19fXt4d3d7d3t9gYCAgHt4fXh4fYCAgICAgICAe3t4d3d7fX19gICAgIGCgICCgICCe319e3h4d3t9fX2AgICAgICAgH2BgYKCgYGBgYGBgYGBgYGAfX17eH14eH2AgICAgICAgIB7e3h9eH2AgICAgHt4fX19gICAgICAe3h3d3t3eHt7gYCAgYKCgoGBgYCAfX19fX19fX2AgICAgICAgIB7eHh9gICAgICAe3uAgICAgICAgH19fX19fYF9fX19fXt4fXh9gICAgX2BgoCC');
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      audioCtx.decodeAudioData(bytes.buffer).then(function (buf) { _playerDeathBuffer = buf; playDeath(); });
+    } catch (e) { /* silently ignore decode errors */ }
+    return;
+  }
+  playDeath();
+  function playDeath() {
+    if (!_playerDeathBuffer) return;
+    const src = audioCtx.createBufferSource();
+    src.buffer = _playerDeathBuffer;
+    const g = audioCtx.createGain();
+    g.gain.value = 0.8;
+    src.connect(g).connect(masterGain);
+    src.start();
+  }
+}
+
+// --- UFO destruction: original arcade flying-saucer hit sample ---
+// Plays the real recorded 16-bit/22050Hz WAV fanfare through masterGain.
+// The decoded AudioBuffer is cached so decoding happens only once.
+let _ufoDestructionBuffer = null;
+
+function playUFODestruction() {
+  if (S.gameState === 'demo' || muted || !audioCtx || !masterGain) return;
+  if (!_ufoDestructionBuffer) {
+    try {
+      const bin = atob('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');
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      audioCtx.decodeAudioData(bytes.buffer).then(function (buf) { _ufoDestructionBuffer = buf; playHit(); });
+    } catch (e) { /* silently ignore decode errors */ }
+    return;
+  }
+  playHit();
+  function playHit() {
+    if (!_ufoDestructionBuffer) return;
+    const src = audioCtx.createBufferSource();
+    src.buffer = _ufoDestructionBuffer;
+    const g = audioCtx.createGain();
+    g.gain.value = 0.8;
+    src.connect(g).connect(masterGain);
+    src.start();
+  }
+}
+
+// --- UFO warble: two-tone (280/390Hz) square alternating at 6Hz ---
+// Original: SN76477 SLF oscillator modulating the VCO while the saucer
+// is on screen. 6Hz toggle = ~83ms per half-cycle.
+function startUFOWarble() {
+  if ((S && S.gameState === 'demo') || muted || !audioCtx || !masterGain) return;
+  if (ufoOsc) return; // already playing
+
+  const t = audioCtx.currentTime;
+  ufoOsc = audioCtx.createOscillator();
+  ufoOsc.type = 'square';
+  ufoOsc.frequency.setValueAtTime(280, t);
+
+  ufoGain = audioCtx.createGain();
+  ufoGain.gain.setValueAtTime(0.08, t);
+
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.setValueAtTime(350, t);
+  filter.Q.setValueAtTime(1.5, t);
+
+  ufoOsc.connect(filter).connect(ufoGain).connect(masterGain);
+  ufoOsc.start(t);
+
+  ufoWarbleState = 0;
+  scheduleWarbleSwitch();
+}
+
+function scheduleWarbleSwitch() {
+  if (!ufoOsc) return;
+  const t = audioCtx.currentTime;
+  ufoOsc.frequency.setValueAtTime(ufoWarbleState ? 390 : 280, t);
+  // Tiny gain dip to prevent click at the transition
+  ufoGain.gain.setValueAtTime(0.08, t);
+  ufoGain.gain.setValueAtTime(0.06, t + 0.005);
+  ufoGain.gain.setValueAtTime(0.08, t + 0.010);
+  ufoWarbleState = 1 - ufoWarbleState;
+  ufoWarbleTimer = setTimeout(scheduleWarbleSwitch, 83); // 6Hz toggle
+}
+
+function stopUFOWarble() {
+  if (!ufoOsc) return;
+  const t = audioCtx.currentTime;
+  ufoGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.02); // quick fade
+  ufoOsc.stop(t + 0.03);
+  ufoOsc = null;
+  ufoGain = null;
+  clearTimeout(ufoWarbleTimer);
+  ufoWarbleTimer = null;
+}
+
+function toggleMute() {
+  muted = !muted;
+  if (muted) stopUFOWarble();
+}
+
+// ============================================================
+// INPUT
+// ============================================================
+const keys = {};
+
+window.addEventListener('keydown', (e) => {
+  keys[e.key] = true;
+  if ([' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) e.preventDefault();
+  // Create / resume the AudioContext on first user keypress (autoplay policy)
+  ensureAudio();
+  if (S.gameState === 'attractShow') {
+    resetState(); // abort sequence → back to press-space screen
+    return;
+  }
+  if (S.gameState === 'demo') {
+    resetState(); // return to attract screen
+    return;
+  }
+  if (e.key === ' ' && S.gameState === 'attract') {
+    S.gameState = 'playing';
+    return;
+  }
+  if (e.key === ' ' && S.gameState === 'gameover') {
+    resetState(); // → gameState 'attract'
+    return;
+  }
+  if (e.key === ' ' && S.gameState === 'playing' && S.playerDeathTimer === 0 && !S.playerShot) {
+    S.playerShot = { x: S.playerX + (CANNON_W >> 1), y: S.playerY - 4 };
+    playPlayerShot();
+  }
+  if ((e.key === 'r' || e.key === 'R') && S.gameState !== 'attract') {
+    resetState();
+    S.gameState = 'playing';
+  }
+  if (e.key === 'Escape') {
+    resetState();  // this sets gameState to 'attract' by default
+  }
+  if (e.key === 'm' || e.key === 'M') {
+    toggleMute();
+  }
+});
+window.addEventListener('keyup', (e) => { keys[e.key] = false; });
+
+function runDemoAI() {
+  if (S.playerDeathTimer > 0) return;
+  const cx = S.playerX + (CANNON_W >> 1);
+
+  // (a) Dodge: if an alien shot is within ~50px below and near our column, strafe away
+  let dodge = 0;
+  for (const as of S.alienShots) {
+    if (as.y > S.playerY - 55 && as.y < S.playerY + 10 &&
+        Math.abs((as.x + 1) - cx) < 15) {
+      dodge = (as.x + 1) < cx ? 1 : -1;
+    }
+  }
+
+  // (b) Hunt: slide toward the lowest living alien
+  let targetX = cx;
+  if (dodge === 0) {
+    let best = null, bestY = -1;
+    for (const a of fleet.aliens) {
+      if (!a.alive) continue;
+      if (a.y + a.oy + a.sh > bestY) { bestY = a.y + a.oy + a.sh; best = a; }
+    }
+    if (best) {
+      targetX = best.x + best.ox + (best.sw >> 1);
+    }
+  }
+
+  const dx = dodge !== 0 ? dodge : Math.sign(targetX - cx);
+  S.playerX = Math.max(PLAYER_MIN_X, Math.min(PLAYER_MAX_X, S.playerX + dx));
+
+  // (c) Fire whenever the barrel is free (50% chance each frame to add variety)
+  if (!S.playerShot && Math.random() < 0.5) {
+    S.playerShot = { x: cx, y: S.playerY - 4 };
+    if (playPlayerShot) playPlayerShot();
+  }
+}
+
+function handleInput() {
+  if (S.gameState !== 'playing') return;
+  if (S.playerDeathTimer > 0) return;
+  let dx = 0;
+  if (keys['ArrowLeft'] || keys['a'] || keys['A']) dx -= PLAYER_MOVE;
+  if (keys['ArrowRight'] || keys['d'] || keys['D']) dx += PLAYER_MOVE;
+  S.playerX = Math.max(PLAYER_MIN_X, Math.min(PLAYER_MAX_X, S.playerX + dx));
+}
+
+// --- Visibility change: reset timing when tab regains focus (iOS fix) ---
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    lastTime = 0;  // forces fresh timestamp on next frame, preventing jump
+  }
+});
+
+// ============================================================
+// CANVAS SETUP
+// ============================================================
+
+// Display canvas
+const displayCanvas = document.getElementById('display');
+displayCanvas.width = DISPLAY_W;
+displayCanvas.height = DISPLAY_H;
+const displayCtx = displayCanvas.getContext('2d');
+displayCtx.imageSmoothingEnabled = false;
+
+// Native offscreen canvas (224×256)
+const nativeCanvas = document.createElement('canvas');
+nativeCanvas.width = NATIVE_W;
+nativeCanvas.height = NATIVE_H;
+const nativeCtx = nativeCanvas.getContext('2d');
+nativeCtx.imageSmoothingEnabled = false;
+
+// Colour overlay working canvas
+const overlayCanvas = document.createElement('canvas');
+overlayCanvas.width = NATIVE_W;
+overlayCanvas.height = NATIVE_H;
+const overlayCtx = overlayCanvas.getContext('2d');
+overlayCtx.imageSmoothingEnabled = false;
+
+// ============================================================
+// SECTION 4.1: BLITTER
+// ============================================================
+function blitSprite(ctx, sprite, x, y) {
+  for (let row = 0; row < sprite.length; row++) {
+    const line = sprite[row];
+    for (let col = 0; col < line.length; col++) {
+      if (line[col] === '1') {
+        ctx.fillRect(x + col, y + row, 1, 1);
+      }
+    }
+  }
+}
+
+// ============================================================
+// BUNKER GENERATION (procedural, 22×16)
+// ============================================================
+function generateBunker() {
+  // Start with filled 22×16
+  const buf = [];
+  for (let row = 0; row < BUNKER_H; row++) {
+    buf.push("1".repeat(BUNKER_W));
+  }
+
+  // Top-left stair-step: remove 4-px triangle
+  // Row 0: col 0; Row 1: cols 0-1; Row 2: cols 0-2; Row 3: cols 0-3
+  for (let row = 0; row < 4; row++) {
+    const line = buf[row].split('');
+    for (let col = 0; col <= row; col++) {
+      line[col] = '0';
+    }
+    buf[row] = line.join('');
+  }
+
+  // Top-right stair-step
+  // Row 0: col 21; Row 1: cols 20-21; Row 2: cols 19-21; Row 3: cols 18-21
+  for (let row = 0; row < 4; row++) {
+    const line = buf[row].split('');
+    for (let col = BUNKER_W - 1 - row; col < BUNKER_W; col++) {
+      line[col] = '0';
+    }
+    buf[row] = line.join('');
+  }
+
+  // Bottom centre notch: 6px wide, 4px deep, with 1px stair steps
+  // Row 15 (bottom, index 15): clear cols 8-13 (6 wide)
+  // Row 14: clear cols 9-12 (4 wide)
+  // Row 13: clear cols 10-11 (2 wide)
+  // Row 12: clear cols 10-11 (2 wide, flat top of gate)
+  const notchClears = [
+    { row: 15, start: 8, end: 13 },
+    { row: 14, start: 9, end: 12 },
+    { row: 13, start: 10, end: 11 },
+    { row: 12, start: 10, end: 11 }
+  ];
+  for (const nc of notchClears) {
+    const line = buf[nc.row].split('');
+    for (let col = nc.start; col <= nc.end; col++) {
+      line[col] = '0';
+    }
+    buf[nc.row] = line.join('');
+  }
+
+  return buf;
+}
+
+const BUNKER_TEMPLATE = generateBunker();
+
+// ============================================================
+// BUNKER CLASS — owns a 22×16 boolean pixel buffer, handles erosion
+// ============================================================
+function buildBunkerBuffer() {
+  const buf = [];
+  for (let row = 0; row < BUNKER_H; row++) {
+    buf[row] = new Array(BUNKER_W).fill(true);
+  }
+
+  // Top-left corner: stair-step cut 4px triangle
+  for (let step = 0; step < 4; step++) {
+    for (let col = 0; col < 4 - step; col++) {
+      buf[step][col] = false;
+    }
+  }
+
+  // Top-right corner: stair-step cut 4px triangle
+  for (let step = 0; step < 4; step++) {
+    for (let off = 0; off < 4 - step; off++) {
+      buf[step][BUNKER_W - 1 - off] = false;
+    }
+  }
+
+  // Bottom central notch: 6px wide, 4px deep, with 1px stair steps
+  for (let col = 8; col <= 13; col++) buf[15][col] = false;
+  for (let col = 9; col <= 12; col++) buf[14][col] = false;
+  for (let col = 10; col <= 11; col++) buf[13][col] = false;
+  for (let col = 10; col <= 11; col++) buf[12][col] = false;
+
+  return buf;
+}
+
+class Bunker {
+  constructor(config) {
+    this.id = config.id;
+    this.leftX = config.leftX;
+    this.topY = config.topY;
+    this.pixels = buildBunkerBuffer();
+  }
+
+  rebuild() {
+    this.pixels = buildBunkerBuffer();
+  }
+
+  getLocal(col, row) {
+    if (col < 0 || col >= BUNKER_W || row < 0 || row >= BUNKER_H) return false;
+    return this.pixels[row][col];
+  }
+
+  hitsLivePixel(worldX, worldY) {
+    const col = worldX - this.leftX;
+    const row = worldY - this.topY;
+    return this.getLocal(col, row);
+  }
+
+  bounds() {
+    return {
+      x: this.leftX, y: this.topY,
+      w: BUNKER_W, h: BUNKER_H,
+      right: this.leftX + BUNKER_W - 1,
+      bottom: this.topY + BUNKER_H - 1,
+    };
+  }
+
+  countLive() {
+    let count = 0;
+    for (let r = 0; r < BUNKER_H; r++) {
+      for (let c = 0; c < BUNKER_W; c++) {
+        if (this.pixels[r][c]) count++;
+      }
+    }
+    return count;
+  }
+
+  // Apply an erosion mask centred at (worldX, worldY). Destructive-only:
+  // mask pixels set live pixels to dead (never re-light a dead pixel).
+  applyErosion(worldX, worldY, mask, maskW, maskH) {
+    const startCol = worldX - this.leftX - Math.floor(maskW / 2);
+    const startRow = worldY - this.topY - Math.floor(maskH / 2);
+    let changed = 0;
+
+    for (let mr = 0; mr < maskH; mr++) {
+      for (let mc = 0; mc < maskW; mc++) {
+        if (mask[mr][mc] === 0) continue;
+        const lc = startCol + mc;
+        const lr = startRow + mr;
+        if (lc >= 0 && lc < BUNKER_W && lr >= 0 && lr < BUNKER_H) {
+          this.pixels[lr][lc] = false;
+          changed++;
+        }
+      }
+    }
+    return changed;
+  }
+
+  applyPlayerErosion(impactWorldX, impactWorldY) {
+    this.applyErosion(impactWorldX, impactWorldY,
+      EROSION_PLAYER, EROSION_PLAYER_W, EROSION_PLAYER_H);
+  }
+
+  applyAlienErosion(impactWorldX, impactWorldY) {
+    this.applyErosion(impactWorldX, impactWorldY,
+      EROSION_ALIEN, EROSION_ALIEN_W, EROSION_ALIEN_H);
+  }
+
+  // Alien bounding-box sweep: erase ALL pixels overlapping the alien bbox.
+  sweepAlienBox(alienLeftX, alienTopY, alienW, alienH) {
+    const b = this.bounds();
+    const xStart = Math.max(alienLeftX, b.x);
+    const xEnd = Math.min(alienLeftX + alienW - 1, b.right);
+    const yStart = Math.max(alienTopY, b.y);
+    const yEnd = Math.min(alienTopY + alienH - 1, b.bottom);
+
+    let erased = 0;
+    for (let wy = yStart; wy <= yEnd; wy++) {
+      for (let wx = xStart; wx <= xEnd; wx++) {
+        const lc = wx - this.leftX;
+        const lr = wy - this.topY;
+        if (lc >= 0 && lc < BUNKER_W && lr >= 0 && lr < BUNKER_H) {
+          if (this.pixels[lr][lc]) {
+            this.pixels[lr][lc] = false;
+            erased++;
+          }
+        }
+      }
+    }
+    return erased;
+  }
+
+  checkPlayerBulletHit(bulletX, bulletTopY, bulletH) {
+    const b = this.bounds();
+    if (bulletX < b.x || bulletX > b.right) return { hit: false, impactY: null };
+    const bulletBottomY = bulletTopY + bulletH - 1;
+    for (let wy = bulletTopY; wy <= bulletBottomY; wy++) {
+      if (wy < b.y || wy > b.bottom) continue;
+      if (this.hitsLivePixel(bulletX, wy)) {
+        return { hit: true, impactY: wy };
+      }
+    }
+    return { hit: false, impactY: null };
+  }
+
+  checkAlienBulletHit(bulletX, bulletBottomY, bulletH) {
+    const b = this.bounds();
+    if (bulletX < b.x || bulletX > b.right) return { hit: false, impactY: null };
+    const bulletTopY = bulletBottomY - bulletH + 1;
+    for (let wy = bulletBottomY; wy >= bulletTopY; wy--) {
+      if (wy < b.y || wy > b.bottom) continue;
+      if (this.hitsLivePixel(bulletX, wy)) {
+        return { hit: true, impactY: wy };
+      }
+    }
+    return { hit: false, impactY: null };
+  }
+
+  static resolvePlayerBulletTunnel(bunkers, bulletX, bulletTopY, bulletH) {
+    let anyHit = false;
+    let firstHitWy = Infinity;
+    let firstBk = null;
+    for (const bk of bunkers) {
+      const b = bk.bounds();
+      if (bulletX < b.x || bulletX > b.right) continue;
+      const bulletBottomY = bulletTopY + bulletH - 1;
+      for (let wy = bulletTopY; wy <= bulletBottomY; wy++) {
+        if (wy < b.y || wy > b.bottom) continue;
+        if (bk.hitsLivePixel(bulletX, wy)) {
+          if (wy < firstHitWy) {
+            firstHitWy = wy;
+            firstBk = bk;
+          }
+          anyHit = true;
+        }
+      }
+    }
+    if (firstBk) {
+      firstBk.applyPlayerErosion(bulletX, firstHitWy);
+    }
+    return { hit: anyHit };
+  }
+
+  static resolveAlienBulletTunnel(bunkers, bulletX, bulletBottomY, bulletH) {
+    let anyHit = false;
+    let firstHitWy = -Infinity;
+    let firstBk = null;
+    for (const bk of bunkers) {
+      const b = bk.bounds();
+      if (bulletX < b.x || bulletX > b.right) continue;
+      const bulletTopY = bulletBottomY - bulletH + 1;
+      for (let wy = bulletBottomY; wy >= bulletTopY; wy--) {
+        if (wy < b.y || wy > b.bottom) continue;
+        if (bk.hitsLivePixel(bulletX, wy)) {
+          if (wy > firstHitWy) {
+            firstHitWy = wy;
+            firstBk = bk;
+          }
+          anyHit = true;
+        }
+      }
+    }
+    if (firstBk) {
+      firstBk.applyAlienErosion(bulletX, firstHitWy);
+    }
+    return { hit: anyHit };
+  }
+}
+
+// --- Bunker instances (one per BUNKER_CONFIGS entry) ---
+const bunkers = BUNKER_CONFIGS.map(c => new Bunker(c));
+
+// ============================================================
+// PIXEL FONT TEXT RENDERER
+// ============================================================
+function drawText(ctx, text, x, y) {
+  let cx = x;
+  for (const ch of text) {
+    if (ch === ' ') {
+      cx += 6;  // 5px glyph + 1px spacing
+      continue;
+    }
+    const glyph = GLYPHS[ch];
+    if (glyph) {
+      blitSprite(ctx, glyph, cx, y);
+      cx += 6;  // glyph width (5) + spacing (1)
+    }
+  }
+  return cx;
+}
+
+// ============================================================
+// SECTION 3: RENDERING PIPELINE
+// ============================================================
+
+function renderFrame() {
+  // --- Stage 1: Clear native canvas to black ---
+  nativeCtx.fillStyle = '#000000';
+  nativeCtx.fillRect(0, 0, NATIVE_W, NATIVE_H);
+
+  // --- Stage 1: Draw all sprites in white ---
+  nativeCtx.fillStyle = '#FFFFFF';
+
+  // == Draw ground line ==
+  if (!S || (S.gameState !== 'attract' && S.gameState !== 'attractShow')) {
+    nativeCtx.fillRect(0, 239, NATIVE_W, 1);
+  }
+
+  // == Draw bunkers (real per-pixel buffer from Bunker instances) ==
+  if (!S || (S.gameState !== 'attract' && S.gameState !== 'attractShow')) {
+    nativeCtx.fillStyle = '#00FF00';
+    for (const bk of bunkers) {
+      for (let row = 0; row < BUNKER_H; row++) {
+        for (let col = 0; col < BUNKER_W; col++) {
+          if (bk.pixels[row][col]) {
+            nativeCtx.fillRect(bk.leftX + col, bk.topY + row, 1, 1);
+          }
+        }
+      }
+    }
+  }
+
+  // == Draw alien formation from FleetMovement (one-alien-per-frame model) ==
+  if (S && (S.gameState === 'playing' || S.gameState === 'demo')) {
+    for (const alien of fleet.aliens) {
+      if (!alien.alive) continue;
+      const sprite = fleet.getSpriteData(alien);
+      blitSprite(nativeCtx, sprite, alien.x + alien.ox, alien.y + alien.oy);
+    }
+  }
+
+  // == Draw UFO (mystery saucer) and its floating score text ==
+  // Reset to white: the bunker pass above leaves fillStyle as green, and a
+  // green UFO inside the red overlay band (rows 32-63) multiplies to black
+  // (0,255,0 * 255,0,0 = 0,0,0), making the saucer invisible.
+  nativeCtx.fillStyle = '#FFFFFF';
+  if (ufo.active) {
+    blitSprite(nativeCtx, UFO, ufo.x, ufo.y);
+  }
+  if (ufo.scoreDisplayTimer > 0) {
+    drawText(nativeCtx, String(ufo.points), ufo.scoreDisplayX, ufo.scoreDisplayY);
+  }
+
+  // == Draw player cannon (hidden during flicker frames of death) ==
+  if (S && (S.gameState === 'playing' || S.gameState === 'demo') && !(S.playerDeathTimer > 0 && S.playerFlicker)) {
+    blitSprite(nativeCtx, CANNON_SPR, S.playerX, S.playerY);
+  }
+
+  // == Draw player shot (1×4 white bar) ==
+  if (S && (S.gameState === 'playing' || S.gameState === 'demo') && S.playerShot) {
+    nativeCtx.fillRect(S.playerShot.x, S.playerShot.y, 1, 4);
+  }
+
+  // == Draw alien shots (animated 3×7 sprites) ==
+  if (S && (S.gameState === 'playing' || S.gameState === 'demo')) {
+    for (const as of S.alienShots) {
+      blitSprite(nativeCtx, SHOT_TYPES[as.typeIdx][as.frameIdx], as.x, as.y);
+    }
+  }
+
+  // == Draw explosions ==
+  if (S) {
+    for (const exp of S.explosions) {
+      blitSprite(nativeCtx, exp.type === 'alien' ? EXPLOSION_SPR : SHOT_SPLASH_SPR, exp.x, exp.y);
+    }
+  }
+
+  // == Attract sequence rendering (the "Y repair" idle animation) ==
+  if (S && S.gameState === 'attractShow') {
+    renderAttractSequence(nativeCtx);
+  }
+
+  // == HUD text using pixel font ==
+  drawText(nativeCtx, 'SCORE<1>', 8, 8);
+  drawText(nativeCtx, String(S ? S.score : 0).padStart(4, '0'), 8, 18);
+
+  drawText(nativeCtx, 'HI-SCORE', 140, 8);
+  drawText(nativeCtx, String(S ? S.hiScore : 0).padStart(4, '0'), 152, 18);
+
+  // Lives: digit + spare cannon icons
+  if (S) {
+    drawText(nativeCtx, String(S.lives), 8, 245);
+    for (let i = 0; i < S.lives - 1 && i < 5; i++) {
+      blitSprite(nativeCtx, CANNON_SPR, 24 + i * 20, 243);
+    }
+  }
+
+  // CREDIT 01 at right
+  drawText(nativeCtx, 'CREDIT', 140, 245);
+  drawText(nativeCtx, '01', 194, 245);
+
+  // == Attract-mode overlay: title + blinking "PRESS SPACE TO PLAY" ==
+  // Spec 5.6: "show title text and 'PRESS SPACE TO PLAY' over the layout"
+  if (S && S.gameState === 'attract') {
+    drawText(nativeCtx, 'COSMIC RASCALES', 67, 64);
+    // Blink the prompt ~2 Hz using frameCount parity (16-frame toggling)
+    if (Math.floor(S.frameCount / 16) % 2 === 0) {
+      drawText(nativeCtx, 'PRESS SPACE TO PLAY', 55, 104);
+    }
+  }
+
+  // == Game-over overlay: flashing "GAME OVER" in the score area ==
+  if (S && S.gameState === 'gameover') {
+    // Flash on/off every 8 frames while the gameover timer counts down
+    if (Math.floor(S.gameoverTimer / 8) % 2 === 0) {
+      drawText(nativeCtx, 'GAME OVER', 85, 120);
+    }
+  }
+
+  // --- Stage 3: Colour overlay (cellophane bands) ---
+  // Copy monochrome frame to overlay canvas
+  overlayCtx.clearRect(0, 0, NATIVE_W, NATIVE_H);
+  overlayCtx.drawImage(nativeCanvas, 0, 0);
+
+  // Red band: rows 32-63 (UFO lane)
+  overlayCtx.globalCompositeOperation = 'multiply';
+  overlayCtx.fillStyle = '#FF0000';
+  overlayCtx.fillRect(0, 32, NATIVE_W, 32);
+
+  // Green band: rows 184-240 (shields, cannon, ground line)
+  overlayCtx.fillStyle = '#00FF00';
+  overlayCtx.fillRect(0, 184, NATIVE_W, 57);
+
+  // Green band: rows 241-255, x 24-96 (spare-life cannon icons)
+  overlayCtx.fillStyle = '#00FF00';
+  overlayCtx.fillRect(24, 241, 73, 15);
+
+  // Reset composite mode
+  overlayCtx.globalCompositeOperation = 'source-over';
+
+  // Re-render the attract sequence elements in white ON TOP of the colour
+  // overlay. The PLAY text (y=48) and the Y glyph (Y_SLOT_X=118) fall in the
+  // red band (rows 32-63); the green band covers rows 184-240. Without this
+  // overpaint the multiply stage tints them red/green. Re-drawing them in
+  // white (source-over) on the overlay canvas restores them to white.
+  if (S && S.gameState === 'attractShow') {
+    renderAttractSequence(overlayCtx);
+  }
+
+  // The marching squid (phases I-M) should appear GREEN, not white. It was
+  // drawn in white by renderAttractSequence above (and on nativeCtx earlier);
+  // now overpaint just the squid in green on the overlay canvas. The carried
+  // glyph (if any) stays white.
+  {
+    const _squidPhases = [8, 9, 11, 12];
+    if (S && S.gameState === 'attractShow' && _squidPhases.includes(AS.phase) && AS.squidX < 224) {
+      overlayCtx.fillStyle = '#00FF00';
+      blitSprite(overlayCtx, AS.squidFrame ? SQUID_B : SQUID_A, AS.squidX, SQUID_ROW_Y);
+    }
+  }
+
+  // Overpaint the score-table row sprites in their cabinet colours so they
+  // read correctly regardless of the multiply overlay bands. The UFO (row 0,
+  // y=137) sits in the white zone and must be red; the squid (row 1, y=152)
+  // and crab (row 2, y=168) sit in the white zone and must be green; the
+  // octopus (row 3, y=184) is re-rendered in white by renderAttractSequence
+  // above, so overpaint it green to restore the cabinet colour. Each row's
+  // sprite is visible from its phase (3+i) onward.
+  if (S && S.gameState === 'attractShow') {
+    if (AS.phase >= 3) {
+      overlayCtx.fillStyle = '#FF0000';
+      blitSprite(overlayCtx, UFO, 70, 137);
+    }
+    if (AS.phase >= 4) {
+      overlayCtx.fillStyle = '#00FF00';
+      blitSprite(overlayCtx, SQUID_A, 78, 152);
+    }
+    if (AS.phase >= 5) {
+      overlayCtx.fillStyle = '#00FF00';
+      blitSprite(overlayCtx, CRAB_A, 75, 168);
+    }
+    if (AS.phase >= 6) {
+      overlayCtx.fillStyle = '#00FF00';
+      blitSprite(overlayCtx, OCTOPUS_A, 74, 184);
+    }
+  }
+
+  // --- Stage 4: CRT presentation ---
+  // Phosphor persistence: fade previous frame
+  displayCtx.fillStyle = 'rgba(0,0,0,0.55)';
+  displayCtx.fillRect(0, 0, DISPLAY_W, DISPLAY_H);
+
+  // Draw scaled overlay (nearest-neighbour ×3)
+  displayCtx.imageSmoothingEnabled = false;
+  displayCtx.drawImage(overlayCanvas, 0, 0, DISPLAY_W, DISPLAY_H);
+
+  // Scanlines: darken odd native rows
+  displayCtx.fillStyle = 'rgba(0,0,0,0.22)';
+  for (let row = 0; row < NATIVE_H; row++) {
+    if (row % 2 === 1) {
+      const y = row * SCALE;
+      displayCtx.fillRect(0, y, DISPLAY_W, SCALE);
+    }
+  }
+}
+
+// ============================================================
+// TOUCH CONTROLS (iOS)
+// ============================================================
+let touchLeft = false;
+let touchRight = false;
+let touchFire = false;
+
+displayCanvas.addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  ensureAudio();
+  if (S.gameState === 'attractShow') {
+    resetState(); // abort sequence → back to press-space screen
+    return;
+  }
+  if (S.gameState === 'demo') {
+    resetState();
+    return;
+  }
+  const rect = displayCanvas.getBoundingClientRect();
+  for (const touch of e.changedTouches) {
+    const x = touch.clientX - rect.left;
+    const third = rect.width / 3;
+    if (x < third) {
+      touchLeft = true;
+    } else if (x > third * 2) {
+      touchRight = true;
+    } else {
+      touchFire = true;
+    }
+    if (S.gameState === 'attract') {
+      S.gameState = 'playing';
+    }
+    if (S.gameState === 'gameover') {
+      resetState();
+    }
+  }
+}, { passive: false });
+
+displayCanvas.addEventListener('touchmove', (e) => {
+  e.preventDefault();
+  for (const touch of e.changedTouches) {
+    const rect = displayCanvas.getBoundingClientRect();
+    const x = touch.clientX - rect.left;
+    const third = rect.width / 3;
+    if (x < third) { touchLeft = true; touchRight = false; touchFire = false; }
+    else if (x > third * 2) { touchRight = true; touchLeft = false; touchFire = false; }
+    else { touchFire = true; touchLeft = false; touchRight = false; }
+  }
+}, { passive: false });
+
+displayCanvas.addEventListener('touchend', (e) => {
+  e.preventDefault();
+  for (const touch of e.changedTouches) {
+    const rect = displayCanvas.getBoundingClientRect();
+    const x = touch.clientX - rect.left;
+    const third = rect.width / 3;
+    if (x < third) { touchLeft = false; }
+    else if (x > third * 2) { touchRight = false; }
+    else { touchFire = false; }
+  }
+  if (e.touches.length === 0) {
+    touchLeft = false;
+    touchRight = false;
+    touchFire = false;
+  }
+}, { passive: false });
+
+displayCanvas.addEventListener('touchcancel', () => {
+  touchLeft = false;
+  touchRight = false;
+  touchFire = false;
+});
+
+displayCanvas.addEventListener('contextmenu', (e) => { e.preventDefault(); });
+
+function handleTouchInput() {
+  if (S.gameState !== 'playing') return;
+  if (S.playerDeathTimer > 0) return;
+  let dx = 0;
+  if (touchLeft) dx -= PLAYER_MOVE;
+  if (touchRight) dx += PLAYER_MOVE;
+  S.playerX = Math.max(PLAYER_MIN_X, Math.min(PLAYER_MAX_X, S.playerX + dx));
+  if (touchFire && !S.playerShot) {
+    S.playerShot = { x: S.playerX + (CANNON_W >> 1), y: S.playerY - 4 };
+    playPlayerShot();
+  }
+}
+
+// ============================================================
+// ATTRACT SEQUENCE ("The Y Repair")
+// ============================================================
+// Phase machine held in one module-level object, reset each time the
+// sequence starts. 'phase' indexes into the AS_PHASES list.
+const AS = {
+  phase: 0,        // index into the phase list below
+  t: 0,            // frames elapsed within current phase
+  chars: 0,        // characters revealed of the line currently typing
+  squidX: 0,       // left edge of the marching squid
+  squidFrame: 0,   // 0 = SQUID_A, 1 = SQUID_B
+  carrying: null   // null | 'inverted' | 'correct'
+};
+
+// Global timing constants
+const AS_LETTER_FRAMES = 6;   // one character revealed every 6 frames (10 chars/sec)
+const AS_WALK_TOGGLE  = 8;    // squid A/B frame flip every 8 frames
+const SQUID_ROW_Y     = 48;   // the squid marches along the PLAY line
+const Y_SLOT_X        = 118;  // where the Y lives
+
+// Screen layout for the sequence (native coordinates)
+const AS_LINE1   = { text: 'PLAY',                 x: 100, y: 48  };
+const AS_LINE2   = { text: 'COSMIC RASCALES',       x: 67,  y: 64  };
+const AS_HEADING = { text: 'SCORE ADVANCE TABLE', x: 49, y: 112 };
+const AS_ROWS    = [
+  { icon: UFO,        ix: 70, iy: 137, text: '=? MYSTERY',   tx: 88, ty: 136 },
+  { icon: SQUID_A,    ix: 78, iy: 152, text: '=30 POINTS',   tx: 88, ty: 152 },
+  { icon: CRAB_A,     ix: 75, iy: 168, text: '=20 POINTS',   tx: 88, ty: 168 },
+  { icon: OCTOPUS_A,  ix: 74, iy: 184, text: '=10 POINTS',   tx: 88, ty: 184 }
+];
+
+// Phase definitions. Each phase has a 'type' that updateAttractSequence
+// uses to decide how to advance. 'beat' phases just count t to a limit;
+// 'type' phases count chars against AS_LETTER_FRAMES then advance.
+// March phases move the squid.
+const AS_PHASES = [
+  { name: 'A', type: 'type',   line: AS_LINE1 },                 // 0  Type PLAY (Y inverted)
+  { name: 'B', type: 'type',   line: AS_LINE2 },                 // 1  Type SPACE INVADERS
+  { name: 'C', type: 'type',   line: AS_HEADING },               // 2  Type heading
+  { name: 'D', type: 'row',    row: 0 },                         // 3  UFO row
+  { name: 'E', type: 'row',    row: 1 },                         // 4  Squid row
+  { name: 'F', type: 'row',    row: 2 },                         // 5  Crab row
+  { name: 'G', type: 'row',    row: 3 },                         // 6  Octopus row
+  { name: 'H', type: 'beat',   hold: 60 },                       // 7  Beat
+  { name: 'I', type: 'enter',  hold: 30 },                       // 8  Squid enters + hold
+  { name: 'J', type: 'exitR',  carrying: 'inverted' },           // 9  The theft
+  { name: 'K', type: 'beat',   hold: 45 },                       // 10 Off stage
+  { name: 'L', type: 'enterL', carrying: 'correct', hold: 30 },  // 11 The return
+  { name: 'M', type: 'exitR2', carrying: null },                 // 12 The repair
+  { name: 'N', type: 'beat',   hold: 180 }                       // 13 Curtain
+];
+
+function startAttractSequence() {
+  AS.phase = 0;
+  AS.t = 0;
+  AS.chars = 0;
+  AS.squidX = 224;
+  AS.squidFrame = 0;
+  AS.carrying = null;
+}
+
+// Phase A special: type 'PLA' (3 chars) then treat the inverted-Y blit as
+// the 4th character beat (one extra AS_LETTER_FRAMES wait) before advancing.
+const AS_LINE1_PREFIX = 'PLA';
+
+function updateAttractSequence() {
+  const p = AS_PHASES[AS.phase];
+
+  // Squid walk animation toggles every AS_WALK_TOGGLE frames, used by all
+  // marching phases (enter/exit). We toggle based on t for phases where the
+  // squid is moving.
+  switch (p.type) {
+    case 'type': {
+      AS.t++;
+      if (AS.t >= AS_LETTER_FRAMES) {
+        AS.t = 0;
+        AS.chars++;
+        // Phase A: the prefix is 3 chars; after the 3rd char we add one
+        // extra AS_LETTER_FRAMES wait for the inverted-Y blit beat.
+        let fullLen;
+        if (AS.phase === 0) {
+          fullLen = AS_LINE1_PREFIX.length; // 3 chars typed
+          if (AS.chars > fullLen) {
+            // chars == 4 means the Y beat has elapsed; advance.
+            nextPhase();
+            return;
+          }
+        } else {
+          fullLen = p.line.text.length;
+          if (AS.chars > fullLen) {
+            nextPhase();
+            return;
+          }
+        }
+      }
+      break;
+    }
+    case 'row': {
+      AS.t++;
+      if (AS.t >= AS_LETTER_FRAMES) {
+        AS.t = 0;
+        AS.chars++;
+        if (AS.chars > AS_ROWS[p.row].text.length) {
+          nextPhase();
+          return;
+        }
+      }
+      break;
+    }
+    case 'beat': {
+      AS.t++;
+      if (AS.t >= p.hold) {
+        nextPhase();
+        return;
+      }
+      break;
+    }
+    case 'enter': {
+      AS.t++;
+      if (AS.squidX > Y_SLOT_X + 9) {
+        if (AS.t % AS_WALK_TOGGLE === 0) AS.squidFrame ^= 1;
+        AS.squidX--;
+      } else {
+        AS.chars++;
+        if (AS.chars >= p.hold) {
+          nextPhase();
+          return;
+        }
+      }
+      break;
+    }
+    case 'exitR': {
+      AS.t++;
+      if (AS.t % AS_WALK_TOGGLE === 0) AS.squidFrame ^= 1;
+      AS.squidX++;
+      if (AS.squidX >= 224) {
+        nextPhase();
+        return;
+      }
+      break;
+    }
+    case 'enterL': {
+      AS.t++;
+      if (AS.squidX - 7 > Y_SLOT_X) {
+        if (AS.t % AS_WALK_TOGGLE === 0) AS.squidFrame ^= 1;
+        AS.squidX--;
+      } else {
+        AS.chars++;
+        if (AS.chars >= p.hold) {
+          nextPhase();
+          return;
+        }
+      }
+      break;
+    }
+    case 'exitR2': {
+      AS.t++;
+      if (AS.t % AS_WALK_TOGGLE === 0) AS.squidFrame ^= 1;
+      AS.squidX++;
+      if (AS.squidX >= 224) {
+        nextPhase();
+        return;
+      }
+      break;
+    }
+  }
+}
+
+function nextPhase() {
+  AS.phase++;
+  AS.t = 0;
+  AS.chars = 0;
+  if (AS.phase >= AS_PHASES.length) {
+    // Phase N complete: transition to demo.
+    S.gameState = 'demo';
+    startDemo();
+    return;
+  }
+  const p = AS_PHASES[AS.phase];
+  if (p.type === 'enter' || p.type === 'enterL') {
+    AS.squidX = 224;
+    AS.squidFrame = 0;
+  }
+  if (p.type === 'exitR' && p.carrying) {
+    AS.carrying = p.carrying;
+  }
+  if (p.type === 'enterL' && p.carrying) {
+    AS.carrying = p.carrying;
+  }
+  if (p.type === 'exitR2') {
+    AS.carrying = null;
+  }
+}
+
+function renderAttractSequence(ctx) {
+  ctx.fillStyle = '#FFFFFF';
+
+  // Phase index references:
+  // 0=A 1=B 2=C 3=D 4=E 5=F 6=G 7=H 8=I 9=J 10=K 11=L 12=M 13=N
+
+  // --- Draw all completed lines (they persist) ---
+  // Line 1 (PLAY with inverted Y) is visible from phase 0 onward.
+  // In phases A-I the Y slot shows Y_INVERTED; in J-L nothing; from M onward the correct Y.
+  if (AS.phase >= 0) {
+    // Phase A: type 'PLA' prefix, then the inverted Y is the 4th beat.
+    const phaseA = (AS.phase === 0);
+    if (phaseA) {
+      // During phase A, show the typed prefix of 'PLA'.
+      drawText(ctx, AS_LINE1_PREFIX.slice(0, AS.chars), AS_LINE1.x, AS_LINE1.y);
+      // Once 3 chars are typed, the inverted Y appears (4th beat, drawn as blit).
+      if (AS.chars >= 3) {
+        blitSprite(ctx, Y_INVERTED, Y_SLOT_X, AS_LINE1.y);
+      }
+    } else {
+      // After phase A: 'PLA' always shown, plus Y-slot content depending on phase.
+      drawText(ctx, AS_LINE1_PREFIX, AS_LINE1.x, AS_LINE1.y);
+      // Y slot:
+      //  phases B-I (1-8): inverted Y
+      //  phases J-L (9-11): nothing (squid carries it)
+      //  phases M-N (12-13): correct Y
+      if (AS.phase <= 8) {
+        blitSprite(ctx, Y_INVERTED, Y_SLOT_X, AS_LINE1.y);
+      } else if (AS.phase >= 12) {
+        blitSprite(ctx, GLYPHS['Y'], Y_SLOT_X, AS_LINE1.y);
+      }
+      // phases 9-11: draw nothing at the Y slot
+    }
+  }
+
+  // Line 2 (SPACE INVADERS): visible from phase 1 onward.
+  if (AS.phase >= 1) {
+    const ph = AS_PHASES[AS.phase];
+    if (AS.phase === 1 && ph.type === 'type') {
+      drawText(ctx, AS_LINE2.text.slice(0, AS.chars), AS_LINE2.x, AS_LINE2.y);
+    } else {
+      drawText(ctx, AS_LINE2.text, AS_LINE2.x, AS_LINE2.y);
+    }
+  }
+
+  // Heading (*SCORE ADVANCE TABLE*): visible from phase 2 onward.
+  if (AS.phase >= 2) {
+    const ph = AS_PHASES[AS.phase];
+    if (AS.phase === 2 && ph.type === 'type') {
+      drawText(ctx, AS_HEADING.text.slice(0, AS.chars), AS_HEADING.x, AS_HEADING.y);
+    } else {
+      drawText(ctx, AS_HEADING.text, AS_HEADING.x, AS_HEADING.y);
+    }
+  }
+
+  // Table rows: row i is visible from phase (3+i) onward.
+  for (let i = 0; i < AS_ROWS.length; i++) {
+    if (AS.phase < 3 + i) break;
+    const row = AS_ROWS[i];
+    // Icon always drawn in full once its phase has started.
+    blitSprite(ctx, row.icon, row.ix, row.iy);
+    // Text: typed during its phase, full afterwards.
+    const ph = AS_PHASES[AS.phase];
+    if (AS.phase === 3 + i && ph.type === 'row') {
+      drawText(ctx, row.text.slice(0, AS.chars), row.tx, row.ty);
+    } else {
+      drawText(ctx, row.text, row.tx, row.ty);
+    }
+  }
+
+  // --- Marching squid ---
+  // Active during phases I(8), J(9), L(11), M(12). Drawn when squidX < 224.
+  const squidPhases = [8, 9, 11, 12];
+  if (squidPhases.includes(AS.phase) && AS.squidX < 224) {
+    const spr = AS.squidFrame ? SQUID_B : SQUID_A;
+    blitSprite(ctx, spr, AS.squidX, SQUID_ROW_Y);
+  }
+
+  // --- Carried glyph ---
+  // Phases J(9) and L(11): drawn at (squidX - 7, SQUID_ROW_Y), but only while
+  // the squid itself is on screen (squidX < 224); during phase K (offstage)
+  // the squid and letter are both off screen.
+  if (AS.squidX < 224) {
+    if (AS.carrying === 'inverted') {
+      blitSprite(ctx, Y_INVERTED, AS.squidX - 7, SQUID_ROW_Y);
+    } else if (AS.carrying === 'correct') {
+      blitSprite(ctx, GLYPHS['Y'], AS.squidX - 7, SQUID_ROW_Y);
+    }
+  }
+}
+
+// --- startDemo: reset for a fresh demo game (extracted from the old inline block) ---
+function startDemo() {
+  S.playerX = (NATIVE_W - CANNON_W) >> 1;
+  S.playerShot = null;
+  S.playerDeathTimer = 0;
+  S.playerFlicker = false;
+  S.score = 0;
+  S.lives = 3;
+  S.extraLifeGiven = false;
+  S.alienShots = [];
+  S.alienSlots = [newSlot(0), newSlot(1), newSlot(2)];
+  S.alienColCycle = 0;
+  S.explosions = [];
+  S.wavePauseTimer = 0;
+  fleet.reset(1);
+  resetUFO();
+}
+
+// ============================================================
+// SECTION 5.7: GAME LOOP (60 Hz fixed timestep, accumulator pattern)
+// ============================================================
+const LOGIC_HZ = 60;
+const FRAME_MS = 1000 / LOGIC_HZ;
+let accumulator = 0;
+let lastTime = 0;
+let paused = false;
+
+function gameLoop(timestamp) {
+  requestAnimationFrame(gameLoop);
+
+  if (lastTime === 0) {
+    lastTime = timestamp;
+    renderFrame();
+    return;
+  }
+
+  let dt = timestamp - lastTime;
+  lastTime = timestamp;
+  if (dt > 200) dt = 200; // clamp to prevent spiral of death
+
+  if (!paused) {
+    accumulator += dt;
+    while (accumulator >= FRAME_MS) {
+      handleInput();
+      handleTouchInput();
+      if (S && (S.gameState === 'playing' || S.gameState === 'demo')) {
+        if (S.gameState === 'demo') runDemoAI();
+        update();
+      } else if (S && S.gameState === 'attractShow') {
+        updateAttractSequence();
+      } else if (S && S.gameState === 'gameover') {
+        // GAME OVER flash countdown; return to attract after ~2s
+        S.frameCount++;
+        if (S.gameoverTimer > 0) {
+          S.gameoverTimer--;
+          if (S.gameoverTimer === 0) resetState(); // → gameState 'attract'
+        }
+      } else if (S && S.gameState === 'attract') {
+        S.frameCount++; // drives attract-screen blink
+        S.demoIdle++;
+        if (S.demoIdle > 600) {  // ~10 seconds at 60Hz
+          S.gameState = 'attractShow';
+          startAttractSequence();
+        }
+      }
+      accumulator -= FRAME_MS;
+    }
+  }
+
+  renderFrame();
+}
+
+// Initialise game state and start the loop
+resetState();
+requestAnimationFrame(gameLoop);
+
+// Pre-decode UFO destruction buffer for last-alien kill sound
+if (typeof _ufoDestructionBuffer !== 'undefined' && !_ufoDestructionBuffer) {
+  try {
+    const bin = atob('UklGRnI7AABXQVZFZm10IBAAAAABAAEAIlYAAESsAAACABAAZGF0YU47AACx/+X/LQB/AM0AwQBOAOD/lv9N/0L/r/8DAMf/Yv9Y/6b/NQDBAJQAy/+T/xYABgA4/x7/+P9IALb/g/8OAGUAMgAbAFUAcwBXAGoA6gBkARkBKgDG/2IA7ACbAFYA2gAtAXkAtv/r/2EANwAaAM8ATgF3AGL/tP+5AJkAhP8R/3b/5/+PAKMBHQJzAaIAHQAz/zj+Wv4u/47/9//tAOwAA/9d/RL+vv8HAFz/Yf/E/yD/O/4v/wMBCABm/I/7iv9cAuT/Zv0oALADFgKb/o3+cP+o/Rv9UwGoBDIBE/yZ/agD2AUAA8cArwDI/xT/tQFjBMQBUv0P/nYBBgDN+jz4zvn8/yUOvh4CIUwPnvl473vuU+7W7KfpH+cu8EQLeSkYNNsmmQ4s98bnO+Xe6qjsxekA8K0FCR5UKUskWhSeADXxleri55ziaN+L6YUBmRnkJDIi4hbPB+/5r/Gu7bDoBeSZ6J35fg34GJka4hatDwcFXvlr7+jnzuRx6vv4qggcEcMRxQ8DDvIKZQRL+kjvwejW6+734wVPDhcPwQruBD8ARv3A+jT4j/eT+sL/ygM/BRgFgwTSAwADywGQ/038q/ms+Tn8CP9mANcAgwGDAnwDhQRMBX8ETAHG/Pn4cffe+AX9JAJ+BcEFdwQQBNcEpARvAY77u/Vs82H2+fwrAyQGpAZXBykJ8AmUBlT+SvTz7TrvS/dKAV4IEwtACzQLIQv7CK0Cr/iD7pjobOmB8H/7uwfCEjoaIRyIFy4Nh/8D8sTniOLf4v3ovvRxBDMUCR9ZIbEa2g1A/7PyCup65Rvluun587ACYRI3HiUizhwxEJgAXfIJ6BviT+AQ47LrBfsgD38iuy2YK5wcLAe686DnqeIh4YXgmOLa633+VRbZKfkvXybsEj//6vHt6gPmbeC/3C/hw/FrC2ok5jGkLt8dUwg19qfq3uPt3sLb8d2j6TD/6BgxLbEzQCoTFkwAZ/BC6KzkmeGi3vbfy+oKALkZdS2pMuMncRPb/rzwl+mR5UnhnN1V3x7r7QCMGlAuXTTiKsMWYwDp7ufkh+CV3hbeiOG/7NUAahmiLdo04ysRF4r/oe135K7hIOE04VTkYu5zAGQWUygML0EoohdRBK30KutM5iHjc+BA4GnmZfVJC28hYy+PL4witQ4Z/J3v2+gs5Crf19uW35LuIwcYIcgxXzLMI8YNqvkI7YfnF+Vc4uHfzOF27HMA4RgxLYA1vy4wHGIF+/Hy5Zzgxd4m3o7fIuZZ9PMIaR5ELQ8wRSZmFFEBqvJj6tfm/+RF4wXjs+cZ9HEHfxyXK6curyRPEt/+FvBU51jind6E3I7fY+v7/w0YPyuVMj0sIhwqCTn5jO7r5/fix94H3e7gzezB/x4VJCYmLXMoHhsNC4v9ffQ97gLoAuHk21Tdn+jO/EUUQyeaL30r1x1JDDT8d/AA6Q3kReBL3r3gdOoN/D8ScSZuMRAvhyDXC7z4teyk6DXpwenI58PkOuWp7Qj/SBXDKPIxVi0tHfEHq/R353DgUt1l3E/eheXd8y4Izx1ELjc03i2vHSAJTfZ26ZPjb+J34lbh2t/W4Z/rn/49F8stJjrzN8Io1RKL/cXteOSr3+HcD9sq207fTOll+Z8N+CFRMSk3ZDFiIZ4L4fXg5Lja5da41wXc5+MO8C4A5RHtIO8ouieGHkYRdQSt+qDzPe375bTerNqZ3RnpPvstD04fqCcwJ48f8xOcB9P8YPSu7YHnLuGq277ZzN6z7PgBlRm0LJM17jGxI7wPmvtW65Dgvdpv2LfY/9u/4z/x9AOrGCkqTDNzMccljxTvAon0S+oZ42/d9dgF1+/ZnOM79KsJxx9xMTM6vTe9KqsWjQA+7fLfndk82c/cfOJa6Znx9fu4COAW4iNrLMYtISf9GXwJDvlF63PhAtwJ257epOZp8mMAYw4NGoIh1yNFIfMaeBJFCUUA5Pde8Cfq/+Wz5MzmYOwr9ZcAnA1iGkwkmyijJdsb/w3//zr1He/Y7E3sh+vu6Znot+lq75X6FwrdGrso9C+XLi4lPhYiBcb0AefD3IbWudTH19ffhuy4/HwOHh91K7wwpi0cIyAUkQSM9zzuAuiM40Dgyt6Y4K/msvDl/P0IQRMUG7IgWCSFJekiJhvgDX78B+o52j/QvM2c0nfdNOyN/E0MjRnmIrAnAyhuJJ8dNRTyCOn8dfHN54rglNuz2E/Ysdtj5Ozy0QWlGR0quzMCNZsusSLWEzQEOfWp5xTcNdMtzlHOm9Ty4MbxVASaFUkjWSzCMMYwYCxTI8cV7wQi8zbjjddU0XzQQdTm2xDndfU0BkoXoCUDLnQuNCfSGhkNZQFA+Qn0y++x6kHky93N2dHaPeKl79cAhBJDIX8q/yzqKGYfPxKrAzn2eOxW6CzqLvDV9k/6ZPjL8RLqDeZ76R71NgatF0ck4iiPJR4dYxM2Cz8FMwAu+iryyOja31PZZtZ718Hcs+bX9cIJICCENKRBb0PrOOAkzgzK9iXnHt8D3ZLd3d2v3PPaDNuR3xvqiPrfDsEjGTUgP1M/STX7IlQMCfYo5AjZ3tQx1snameBh5sbrIfEZ91L+HQdBEcQb4CRKKuAppSKUFbsFT/f17RbrKe198DTxU+3g5Vje99qw3u7pmPoLDZAdVSntLjYuByjoHdIR6wUS/Fb1nvGi73ntd+kU42bbANUi05jYg+ap+20UvSuHPGFDkj8fM8YhgQ84/zXyfOh94cXcOdr12QrcT+Bp5uTtYPaZ/18JdhNHHbIlGCvUKwInMh1/ENMDpPnf8rfuZOtp54Tiwd3J2u7ao96Z5Tbv7vo9CFsW4yPuLnI12jWFLxQjcRKCAITwFeVU33nePOAJ4lvihOFs4Wnk4uuD92cFCxM+HrwlIimSKG0kVh1PFMQKNQLA+6T3NPUQ87DvAurt4aPYltDszHbQe9zm70oHAx7NLy065TxYOWIxeyaQGX8LnP2j8SPps+Sf40Pk3+Rn5NjiEOFo4Ejiu+cc8cH9/wulGcAkWyyUMAIy2jCFLBQkRRdQB8H2Yej23Z3XPNSc0lbS99Np2DLgE+sk+CMGvROUH3gori09L9otWyoRJZgdbhPdBo35/O1J5vLim+L94l3ieuB63vLd99+85NfrvPTr/tYJwxTZHl8nzi2dMQcyMS69JXkZdQs5/obzletQ5XXfutka1SHTy9Te2SXhRel28av5LwJAC8UUTh4MJ8gt/zB0L+komh7gEhYId/+t+IXyF+yO5f3fddw326bb8NzV3uXhEef87pH5DgZKE9QfEip3MBEyEy/hKGYh/hnbEkYLqQJ4+SXxM+sH6Irm4+S84SDdbtiI1fbVg9pD467vi/7qDY8bryWzK0AugS4lLQEqmyQZHa8UDw03B6ICoP2S9ivtsOIn2TbShM7szR/Q9NQ63HTl3e/a+kYGQBJjHk8p/DDhM/0x9Sz2Jk0hthv+FFYMNwIx+NTvyemq5bLibuDk3iHe3N2m3XbdAt5q4G3l3uzk9cv/igp6Fk4jXi8COOw6hTdHL8wkWRr4EKgIJQGH+hz19fCf7XfqO+c15Mrh6N/y3Wjbu9hw11fZTd+s6MzzOv+GChYWFCKfLeo2LTyrPOA44jGjKLwd1BEMBs/7EfTN7iXrQugB5tzkCOWz5TrlUOIx3dnX5NQR1mrbvOO77cT4rAQCEZ4cDiZ8LCMw3DEqMrkwyyw6JgYeyhWTDh0IPQEs+YfwFulx5Lnid+LE4bPf0dxj2j3ZOtnW2SvbQ95m5PjtAfrKBgsTbx4LKVAylzjxOZ819yzQItwZMxM/DtgJlgUNAvD/6f5z/cj5N/Og6sHhAtrQ0wHPx8sSy/XNldSt3T/n5++/9/j/ggn5E6odzyTNKIIqViv7K/IrLSowJq0gCxtVFn8SqQ4JCp4EIP8v+rP15/Aq677kvt5N2qrXB9ZM1DTSx9C+0T3W7t0y5zTwBPjx/tMFHQ1WFKIamh+1I90nhCz+MM8zuzOqMJorzCXUH2kZFBImCt4Chf02+oj3a/O+7FXkc9wq1+vUg9Rm1C/U9tQZ2L7dUOSc6YTs5e2972zzovjy/XgC/AZhDcoWKiKiLIMzNzZpNjI2ATYrNJkuACWtGQgQ+wmXBkADNf4N+BTzAfEO8W/w1OyK5hvgG9z22qLaoNic1OzQUNBa09vXuNq82gPaYdwP5N/vdfwlBw8QiBlEJf0xDDxUQME+eDpJN242wDVPMkUrkCIzG54WAhPVDJACZPZS7DvnGecj6T7qAuqt6vXt4PJa9jb1cO5t5B7botRu0B7NKcqcyKrKbNEY25XkFOyg8Zb24vwSBacNZBXPHLIkFi2xNTo9gkHGQTE/fTq7M+krUSSCHUkYNBXcEngPYQvAB7YE9gGx/jb5nvEU60Xov+hc6pLqXefa4eDdG9013T3bJtZBz4TK3st70iPZmNug2VPWH9YT20fi9ebQ5xDooeyq+GoKnxv6JoMs5S95NPI6bUB9QFQ6kzKLLoIv4zKFNCgxdikiIuAeSR4mHCQWLQ1vBPr/lQEiBjQIpwWQALz7tfjL9zT39vOZ7RPn7uL94DfgwN8x3rHai9Z+04vRHdCoz3fQqtG20lLU3ta42Yncid9F4i/kTOYq6rXvw/Xh+xkCYQgpD+wWuh7wJFYpLC2YMb82XjtdPeQ7YjgBNfoy9zHXL4QqRSMJHuAclR6rIC4gCBtVExQO7AzuDGsL1geOAtX99fx4/7AAo/2T9//wtOut6BDn1+T64SfhwuTp65Xy4/Ro8onts+il5XnkFuLj2w/VxdIr1bXZL9+14qTgpNuY2THaV9rv2+TgheZk7Av1pP3nAI8AiAAO/2v6p/VX8jXwMPMi/y8Qyh/BK9cznjfHOOg47TXPLSAj9RoEGfYd4CYPL6YztjTXM2Eycy98KLMdcBPhDYAOwhRPHRgjgCTDI28hpxvyEUoFVfdW7Pro5+ww9Gv8fAQXC+EPGBKxDl8E/vaz6zvlWuR35/3q5u2z8uf56P/WAA/7B/B55f7hm+Z67oz0UPfL+PT7SgCyABP4bOZK0vjF/8cw1WHlMfTMARoQjiG5M4A7IDD0Fpf8tulY4z/pyPHS9Br4MQT7FRUl+iu/JEoOMPVP56vj4+Ic5FTo4O6X+i8MvBkZGUoNVgBk+G/3vfsn/1L+sv5nB2gXjSWVJ6IZ3AEH7KfgW+Aq5WDoPOri8d8CCRd/JNEkWhdAAx/0pO7e7ADpQ+Wt50D01AkZH5kmXhszBnf0JO317RTvDOu05VXpn/uTFscrhi7nHcoFSPQx7kHuq+wD56XjBO0GBrcjoTWtM4wi5g3k/1H6rPVQ6tbbL9dy5Dz+fhYRIH8WiwJ09PXzkfht9XboP9us2nHuphAGLd8wOx30Azz1yvRJ+/37ce913kjcaPELEpkqdS41HS0DtfIz8575wfff7Ebj5+XV+dMXiiwLKdMR0/dT6HzmiOuX637ir9r54TL7iRxgNcw3iCT/CvT5HvXo98T5hPTH7Z/ygQbIH5QylTXeJMIJAfWA7CrqS+l36C7nWutr/MgUryUFJ7MY2v4d5dfXotax2aveSOba8GoCBhx7Mi05hy6nFhX4PN+H1OPSytMP2Xrkb/WoDQAp9jiJNG0g8gTf6nPcuNoY3LTcuuFT7osD2CBnOnE/GC5eESDzfN2f2LTd7t894e7q4f1uGIE3s0vgRegrfg2I8uDgkNxa3ZjaHtvP52v+LxqKNGY/ADTLHLIEU+8O4hPegtq41ajZHOj9+hcSxCg+MNkldxXIAkft8d7i29bZ9NdW4PXwuwLsGJwvRjZbKocX+gBa6Sbd3dy92k/Xb90D6xz9chkjNkk9oS/+HMsHxPJa6y3taOTX1F3S1t1a8a0RuzS7P/wvzxrSB/T0yOt47oXsIuJr4IPtxP8SFOAo0TCRJGQQVgBp8/3oQOUD5vfl5OjM9b4JDRyCKI8suiOKDwr6YeoT4PvaTNzt4GHmu/AuAhIV0SOcK38ngRYSAhPz9ekN5/3qve6e7EPrPvFO+/EHuRgTJU4i5xSTBvH3OOv96GLvjPK+8PXwHvNa9Zb9ew2rGr8drRoaFe4LLgJf/bn6APOx5xXhNeKs6eT4Ew7zHe8foRgDD/IDsfrq+DT65/Rn6hPj1uGy6Pf7vxYHKz0xASsdGwsHgfcm7/PpGuZh5GDll+zJ/GAQoB9gKJcoLR6aDxsFevxJ8k3r1ujP5WnlXe+M/7oNnhqAJJohkhEAANLyXuo96/j0cvsg93DtSOUx4xvtZwI5F6Ag2RwDDxD+6fNS9Cf6n//bAFH6UO7J5Rnmh+5t/jsSfh8AHxQUnATa9Mvr+u0d9er3evX38cfwmvbCBpcbzimDKzMiAxKJAObzW+437Sztju1c74/zy/qIBSoTZyA5KFMnoh0qDV/6Kuza5sXnaOmV6fXoQOmM7l78CQ/OHbUjMSHNF8AKl/9t+B7y6urb5MvgLN4H39HlwvFdAccT7yR6LuEtTCUvGKYKBgAR99Dr/92u0bXLn9Bd4hP8uhSoJlQwATHsKeAenRFpAWfw9+Iu2gHV2dRG277muvXcB24ZAySDJSwhWxo4E/4NcQriBFP7gvBK6G/kg+Vk64v0Iv9WCogV3x6hIxciSxv4EYkH5/uV72Ljvdeaz3fQENxN7ssCbxYWJN0n+iMSHJgQmwNP+rP12vEe7TXoceKl3Sbg1+wz/x4R3x1BIV4bRhKOC2QIxwfhBlsBPfbh6Jvcz9Rs1tzi6fWDC2UgCy78L68pwx/FEgUFhPqP8b/mM90V2T7Zjt1J6Uv7hA4nIZwxxzlmNfYm9RLm/RrueOda58DofOgt5bbgauD95+P2gQoYHu0qkC3ZJ2YcuA2hAK34CvS+70frrOWP3f3VA9V43Y7ugQb4INU1Qj5IOeopLBSi/bPsAuTS4OLfeeDH4dPiQeYp8N7/PxHbIb0uTjJ2KqkbkQqh+QvtTOiJ6Kboducm5TDhkN7W4mnvdQEiFlIpzzRsNQgtlh4nDUf94vEW6pPkj+GV4Cjh0+SI7Ev2NAACCn8S3hexGjEcNhuTFqMPpwdl/lX1o++17TftJO1Q7Rvsrum76mLzpgJjFfYntjM/MpQkPhF6/YrtGuYA52HqM+ww7FjpueNR4CbkiO9WAewXLC1SOZo5WS/bHB8HxvS36FPiPuFz5A3pMO2n8JDyz/Ii9HD5VAMlEUkgSitaLc8l+xbjBEX1qew06wbuuPGM8untB+UN3DPX/NmZ5tP7/BSTLKk9VkQ8P34wQxz1BrH0Lehz4VXeQdx82b7V7dKt1DveffCKCeQkNjxmSQFJFDvjIkEGCuyl2aDRl9OV3P3nh/Hc9uX3nPZZ9hn6xALsDmMbVSToJqMiPhmFDWMC+PnV9FXygfFn8SfxJfD67UrqRuV+4NDeZuNL8O8Eeh21M3hBBENIOM0kRw5g+sPsVOZ15RfnNOgf5//jY+CD3obg3ufG9BQGLRlHKlw1ljdkMKohMA9d/bvvHuhs5vjoOe3F8CLyFfFv7rLrjuqL7NTyxP1FDJMbuCf/LIwpbh5OD+gAHveT82f11/md/Tr+wvre80br9OKz3CvaF90C5074CA+MJps4yj/xOUMpWRPP/qHwnepE6wzvLvJD8vjuw+nN5M3hnOGN5ArrtPWsBJgWJyjwNDc5mTPBJbYTWAKj9XLvJe8T8sj0ivRw8IvpFuJa3ALaIdx843bwYQLlFgIqRTdqO7E1EyhvFiAFofeZ763sBO1a7iLvAO9v7ubtV+1y7GbrWuv/7X30i/5uCtkV3h5kJAom2yM2HvYVawwjA3f7O/an8zzzu/Nh84fwoere4u7b3djE2w7ll/NABXAXPCfKMfw0TjAxJY4Wpwca+2zyKO4M7g3xcvVC+fb6+fmI9jjxouqW46bdNdvC3qzpRPu/EAMmwTaMP7A+vDR8JBYSjgFH9Y3tUOlb5xnnYOjA6jzts+6l7oXtVewK7EPtf/BV9j3/+AonGGwkMS1zMFMtRCQVF6gIJfzC89nv4e6e7qXtGOwQ61frl+yx7cXtDe3D7GvuFvMP+9AFBBKEHdclGyn0Jr0gvxj1EEYKpASv/yT78/YN83jvhOy76mfqAetA6/PpDef84/3i7uWP7Xz5gQi+GJUn9jFjNS8xESdgGmoOHAW1/oD6vff99f30bfTv8yLzmfHG7kDqX+Su3o/bFd3f49juBPyYCWcWaSFHKYssjiouJI8b6hJ6C0kF6v85+5X3cfXu9M31mfeq+QP7Zvrl9p3w7ejV4f/cP9vd3Cbieuuh+CIIchf5IzcsAjDqL28s2iW3HCoSpQdD/nL2WPBo7GTrqu1r8qj3H/tw+4T4NPOg7O/lY+Bd3f3dp+Lu6gX2GAM4EdIerSmxLxUw3SsRJU0d7xSXC24B6fc08dvuufAi9eD5Lv0X/lj8O/iI8lvsq+bn4SLetdu+27zfeugq9ZcDYBELHT0m5CyBMEEw0CvyIzoaMxDLBo3+Evgj9BjzRfQl9lD3VvfC9kf28fUZ9Q/zre9d67nmX+If3yHejODD5gbw4PoOBgcRhRvCJEQrsC3kK0InwSGUHKgXSxJHDEsGUgHH/TT73PhW9rPzFvFi7lzrDOjT5Aritt+x3UDcSNy/3svjfOqF8WX4z//XCLkTPx94Ke0wMzV7Nsw01i+GJ7ccDhEwBgT9rvU08N7s/OtW7QHw2vIg9ZX2Evcu9n/zK+8b6m/lseGp3hfcl9qi25fgkek99cgBBg6dGVkkWi0yM840RzLKLMIlHB5AFo0OnQcBAtv90/qh+Fr3NPf398z4yPiz9y/2BvVJ9DPz/fC67VvqvefP5bHjx+Ci3dPb19wa4e/nX/DS+fwDXw4BGOEfhyUrKTkr2SvwKpgoUiWrIbgdBxlPExYNjgeoAzUBDv8Y/E74m/Tc8QnwWe407OTpSujq51PohOjX54fmUeW/5N3kf+Wx5rnosetX71Pzx/dS/WsEuQwRFVEcGyK2JkIqKCxzK9knZiIAHRYZxRYpFXUTmRHxD3oOcgzgCGYDnvyY9TDvzOmx5ULjweLY45TlAefP51fo/eih6cDpKel36KvoIeoH7ADtd+xK6y3ra+0x8tD4lgBQCeESkRzgJFUqcCzGK1cp8SUkIm8eQxvJGK8WQBQCEVINNApXCG0HlwZoBUYEzgP5A84D+AHa/R74NPIW7anoZ+Ri4GzdYtxk3bvfVuJw5NDlhOZ25oXlBuTu4iTj1uSl527riPA09w7/FQcvDrwTDxgWHDQgnyM7Jfgk1CO+IuwhHCHxHyAexxttGUAXvBSUEYsOjQx2C2cK9whDBz8FwQLk/6b84fgg9bLyD/L28Q3xm+/F7t/ud+9D8B/x3PHc8uT0kPfs+G73ZfPD7cPmwd4m12jR+c31zLvOFtP/2A/g8uiL89j9xwVcCxMQ8xTOGbMdkB9NH4MeLR9CIcwiqyIAIlAigSOBJOAk4SSfJNYjICIFH1EaqhQ5D4AKEAafAdP9rvuK+6T8df3F/Af7R/rg+1/+w/77+z34d/ZH9+/4cvk3+CX23fRX9dL2YPfk9Urzf/GY8S7zBPXP9fb0//IW8crvl+7F7E/qpuc+5bHjpOPT5LzlD+Ve47zijOQT6ELrx+xK7ZnutPH59TL6Jf6LAu0H5A2IEwcYDBsRHRoffyEYI1IiYh+6HLEc8R7cIJMg9h5BHjEfXyBJIOce2hzrGTIVdA6zBoH/AvqE9rL0KvTN9Gv2kfj1+on9uf9FALj+Tfyp+vj5Lflw95/0KvEy7u7sYu2Z7l/wKvNI9h74kPjU+Lr4CPeZ9LrzLfSV8wzyz/E18jbwk+yQ67rtJu8C72/xzfjJA0gSryPJL54rSxjdA9D4dPX09Mf1nPU588f2PwqjJZEx7iMKDFv8a/bG80DzcvRD9On21wZjIFwtfCCKB/v2NvHL7RDrKOv561jvyf5rGXMqDSHCB4n1G/Fg8XvwCO+r7D7ss/fhEK4lliK/C9X15+sb6pHrYe607vTsX/RXDL0moizCGvcCsPP47N/rr+9E83vxSvIZA64eGS3EIZcKWvrl8qft8+rU7KfuTu9g+ScS6igGKDgSGP4299j0ze5F6ZjoU+pf8M8Cmx1bK6IegwU792L3lfii8/Xsa+ih51rxzAlSI2En3RJq+9fzYfhy+1L4gfGE6Ufn0fVLE7spECbkD8/94vhm+SL5Y/ip9B3sZ+nx+UwWniXFHFkK6P4C+tz1kvT29iD1Ye1V7uECXR1RJhga/wiV/l74FPPr8LPw8+x36OjvgQf/H/8l/hd4BWL79fgl9xHzHu7R6SfpjvKSCHMgAChpGU0Dufcg+P34QfQx7orqK+mN7iYCVR6wLVsicggT9wL1NPdO9cTx2O6m6pXp/PYfE5cq4ik6FPL9QPTo89z0U/Qk8vTtiutU8y8Ifh/DKLQd6Adt9hXwxvCe8WjwAe+Z78j0FAJxFtsmviV1EtX7+e/Q7hHw4u9b75/ue+9w+TUQkCf0K4cZ7QC48prvQ/C08cfye+9I6TDtuAR8IzEwjyHcB1b3RvMN8wPyLfFZ763qX+lS9gURFygGKkkY/gOk+bX2kPN+7wruSO4Y7WTuAftmEsMluCYjF+wEYflD82vvre7d8DDxku2w7aT7HxVwKVApXBYpAMjzkfGH8l3yCfF77mzrBe4Z/mwYbiuUJ0gRFPyb9C/2h/ZV8/rvN+0P6wXvQP/GFhgmmiJyEX4AHPii9sb2qfX78jbvJ+ws7uP5OA4xIQAmLRkoBQT4kvXG9kX1FPL77yDuwexn8rcEwByPKYAhzwzd+/z1zPU/9FzxePDq8MbvrO+7+GUNwSL7KNwb9gZ9+Krzl/JQ8X3xxfM99A3x5PDw/NsTESf+J7YWEQH685zwf/D275Tw1/Ju86LxbfR9A+cavCovJhYRi/tX8Q/x5vIz8yjz0fJW8P3tgfNNBSQcaynDJDwT+gAQ9nDyCPKF8YbvKex86abrp/YiCvUeASoSJKEQRPxt8iH0EPlA+Rj0I+4p693sIPXdBEwXCCLcHQkPygH5/RAAYf9u+Drv0Ohi5ovnLO6h/EwQfiCqJL4b2AzhALP74Prf+WP2HPEA7FTpA+yy9lAIuhnfIMoYBQcD+Mz0r/vtAmUCRPr98IzswO7G9j4DDBH+GVIYBA3LAFb8jv9QAgP+j/Tr7Knq1OvB7jz2MQWTF/siAyCkERoCIfl79oH1sfNY8uryYvR19f33vP/YDA4ZYhzzFOEI0/+4+xD5HfVJ8eDv5O/M7t3t0/JvAVUVBCRmJfIZBwmN+kTyoO8a8HjxyPIi9MP1wffd+g0B1wsJGf4h5R8MEpz/EfKy7X7vBvIG853zgfR19H7zs/UUAKoRaiEZJZ4axAmc/AX38PVR9Yj0svTQ9DLyJu1q69DzwAa1GxYnRCNwFBwEYPkE9fHzsvP18430x/NE8F7sMu52+o8OkiBvJjIePg9LAyL+Evz+99PxaO4+8XD35Pnr9FXtJO1Y+lcQaSJkJV0Y9wRy91z1nfp7/qH7+PO27U7tZ/IZ+twCLg1dGAwgix5uEkQB1fMK76nw1/JE8nLwT/AY8q7zzPQ/+UgFhxddJ+8qeh/lC/r62PK38QjyrvDb7tXucfC18WnysvUt/1oOgR2EJSYjzhjECyIAK/eG8BPsKuqj6lLs2e327hDxevbSAE8P6x2iJtkk+RgQCf38p/h3+YH5efVw79TrX+zX7vLwU/Qh/RUM7RpdIJkYlAkB/rL7Iv9uAC/8efZK9fH4UPv39jruMeo/8pkEShdZID4dMBNUCRYDR/84+wH2HPHQ7kPwafRb+Cn5jvZh9GT4BgWAFeEf1xyFDpb/afpHANUINwrpAeD1rO1T6wTrNenV59Tsn/tdEOAhKSjEIbYTUgXK+1v4EfmZ+j76UvdN8zXwlO4r7Uzre+u58tYDthrgLGIwniPrDjD+1PcD+Qf6I/Z5793rVe7g83P2MfPA7a/tC/i/Co4dqidxJfcZxQsZAJT4UPR48iLzBfYU+Un5WfWT77LsavDN+oQINhV0HSkffBmEDSb/FvSe8Hr0Hftg/yv/rvuc9jDwl+jA4kbkKPEtBxEe5izhLzUpRh3vDsD/XvLC6uDquu8/897xzu0F7B7ubvAn79fs+/F/BI8f+zRNODgpRhMwA4r8WPnL8jfpWuOt5kjxfPu1/qH6WfTA8d71VgBmDpEbhyJ8HyATKwMA96DyhvQc+CX6yPq9+1r94/2A+1n2p/Am7eXtL/RgALkQXCClKAolqBYqBKD1hu/u8I31UfmV+uT5ivhp95D2f/Xl85Ty0vMb+sEFdxOYHcUf6Rn2D7AGkwBZ/bL76Pqi+v75wPeu81bvyuyh7MDteu+Y80D9GA2RHp4pPij3GlwIWfiS71zusfIt+jsCqQeRB3wBT/hR8PjrkOpU6qDrhvGj/i0RaCKbKmgmABlqCYf97vbX81TycvJg9fb6bAACAgH+U/YY74brO+xb8NH3oANtE9winCpVJXwUOgDk8ZrtuvDa9ej5bP2QATgFowWpAU/7ivUW8Xzsreez5iHv4AHXF+UldSWZGcYLiQM0ASMAHv28+az5n/3UAdMBy/z29ezwPe4Y7LTpVOl97lr6FQqiGOohfSQPIS8ZoQ5ZAzL5Z/GO7Bbrg+2d84D7BQLLBNgD9QBV/V/4kPFQ6wrrCPWRB5Ia6CQDI7MY1QxxAwz87fQB75TtafLd+owBAANRAET9BPxI+4P4f/NN77Xv/fVBAIALhhXzHAEgjhwSEnsDX/Z975PvY/Pr9r74cfoB/gADWwbwBHL+7vWX783tEPBY9ET59P7wBZsN5hPNFgEW/BJ1D8kLHQcFAc/60PZY9kj48/l1+Sv37fQI9C/0S/QM9FP0JvaF+aX9KwK8B+AObhZmG+4arhRaC9ACif2H+1P7jfue+2D7qPpe+cz3d/aN9br0tvMC88PzovbV+nf+GQAzAO8AgQRICzoT7xiQGYAU0QtRA4b+qP74Ae8EoASUAMD6wfUa86jyc/Oa9Ib1nPVV9Obxvu/17wD0tPuCBXMP0xc9HXke6xpkE0YKhgIk/mH9Of8xAsoEaQW5AqL8+PS47vrrYeyv7fTtNe3t7BfuL/Be8nj1KfyBCPcYAShSLxss3yBpE+EIHwPXAJf/iv0r+gb2avLr8HvyYvYl+vH6u/dJ8gruke2y8Nb0Ivex9jz17PVe+w8G7hMMISIpYynNIUkVUgjR/mv6RvoT/JX9nP0d/L75VPeG9ZT0PvQC9JjzavNf9A/33/r5/Wn+p/tN90/0OPW5+nwDNQ3HFcgbSR6cHJwWSA3qAlX6oPVD9SX4efyuAOMDqwXEBQEEcQCa+2X26PH/7gbuwO5k8OTxXPKg8Y/wAfEN9e799QpJGbQkbCnbJXkbJA5QAhH7Bfmr+qj9GQBOAYoBZAEmAa4Ap//g/Xr7yfgo9ubzVPLF8WzyD/Tr9ev2Qfb68zbxv+9I8ar2iP9qCkQV9R3cIi8jOR9DGD4QEAnyAw4Btf/m/vj9z/yw+8j66vm0+PP2CvXV8yX0Hfbj+Pz6G/v0+Gb1AfIN8OHv4PAq8oHzpPXk+RoBywrtFLgc7B/wHRIY4BDuCsEHXwefCOwJBgpoCEEFNgEM/Wr5xvZM9ej0TvUg9g337Pe8+Ir5Rvqz+mz6CPlG9jTyS+1z6OnkBuTo5gHuz/jXBQ4TZh5aJjAq3ym9JVkeihSjCYL/JPj99D32mfrC/2gDQwR3Akr/Ufyr+pT6j/va/Nf9G/5U/Tf7qPcA8y3uguoq6ZDqHe5+8lT21/gW+sL6sftt/RIAgwOXBywMABGMFfQYQRrPGKoUrw5KCAQDEgD4/2ICTgZOCgMNiw3OC4AIzAS+AcL/d/4R/d76t/cc9Onwz+7w7ffthe6L70Xx7fNa98X6//wP/cb61PZk8rDutuz37G7vy/Oy+akAEwhPD/kV0xuYIN8jHSWxIywf3RcBD1QGXv/g+q/47Pen94z3EPjp+UX9YAHYBGwGoAUIAxgAc/7X/poAEAKTAVn+2fip8svtv+v87N7wyvW++U37TPqf93X06vG68PzwKfKy83X1rvet+qb+eQO6CNkNPhIzFS8WhRVNFGkT4BIuEtkQnw6KC/sHcwRVAe3+jP1S/fv9/v6v/1L/hv3S+nH4Y/fc95D5N/x//7QC3wRcBVsEfwJGAAT+K/w4+x77RPv6+uj5Jfg09pv0b/Nm8mzxvPCU8Dzx9vI+9X72gPUL80jxsPEn9Kv3Hfvm/XoAEwRXCa0P1RWUGtAcFBxDGR4WzRNXEk8RRxCpDtkL6wfRA6QA3f5D/nn+U/+wACEC6QKPAjsBm/9H/mT9wfxb/Gb86fzM/Tj/GwFhAr8Bif9e/Qb8JPv7+lb8cP5T/7D+Jv5s/o/+Mv4k/nT+V/4X/rL+hf/F/lv8/flS+Gj2FfR28rXxqPAu79ruPvCu8eDx5fEN85L0V/Uw9jT4S/oR+7r7O/4LAq8Fswn6Ds8THxbaFtEXTxgeF20VdBTdEsQPOg2XDKoLvwjnBdwEcAOr/9X71vq2+yT8Pvy8/Hj8LPuV+zz/2AKyAjcAR//7/+P/eP/zAOkCCALC/5oACASuBFABZv43/qH+LP+HAWMDEwB5+bv24/id+ZX2ofQJ9kL3XPcW+gz/OgDu+7b3VPdw+MT48Ph4+Cz3dvqVB6MX1huIEN0Be/qL+O33mvra/3T/wffL9QEDixPKFPQGovlI9GDylvLc91b9V/ve9wAAaRDTFrYMAf+S+Dr26vMJ9V75I/lF9F33YgdlFWcShgSH+1f6Cvrl+df8G/7e+Or1xQA/EvQWxwoC/WX4RPjL9zr6xP6l/Wz4ofxtDd4Z+BNBBNv6Uflg+ET4//vc/XP55/g9BrgWWhdhCGv6b/X+8zjzKvZJ+qP48fRm/E0PQRpeEMj+3Pf/+H321PJo9U74CPUA9rMF7BcnGCMHpPin97f7ePqA9gn2xvYA9z7/AhLMHYITbv8193P7of7H/AD6FPaS8Qj1UAW+Fo4XuQae9in1pvvp/YP8pPug9x7yD/kDDz8eLBUOADT22PoZAJL/Af97/2T68fMx/HASPB1lDkH5nPQN/Cj/EPzs+tf7pPja9HX9vhHEGooK3vRY8if8cP78+W75Avrb9f3zCf4NEIcZkg7U+bvyBfxWAfL72PkE/W75sPMX/EQPoBlZEssBpfZ4+Gf+MPwq91n50Pps9Bf1dgY4FjQTtQVX/Gb6vPys/ev5Ofej+U/6pvhOAO8PcRX3CxcBxvyS/Pn9hf1d+aj3S/vl/Ez8swN3EOESUwie/cP6L/2g/mb7Kvgp+yH+iPlK+LcF5ROEEEECC/p9+qn8PfwT+pP6FP32+eL0v/1KERUXxQmo/VT8jf1m/dv8VPoU+IH4jPer+BAGXBaMFJ8ENvv1+jb7pful+234h/eP+oL5LfqjCY8ZpBI4AD36dPxs+q34jvql+zX9Fv2F9fT08grAH6oVfP6X+C/85/ih9jj7T/5U/tf8Nvfo9z0KsxoeEm//kfkU+gH41/rpAKb/vvos+Pr0tPjOC6ka/hAo/875I/mk9of7rgNxAmH9Pfs99VnysgI2F5EUigTs/sz99/bi9pcAawIw+h72O/aC9skADxMbF4YJVf/8/Wf6VfiZ/z8EM/1Q91n5mPjT9qoBrBBUD1YDWgAABJcBjPxT+4r5uvcE/Aj/ifgs9/oHPhe+Dmj8+/dj/R3/FwB8A3QB9vre+XL6R/Wl9oUI9xaoDrz+Yvup/Zv7MPwTAAL9wve4+3T/Mvmz+foLTRn1D84AKvwr+ib2v/iFAMkCHv+J+W/xle1C+eoN8xj9FQcNNAEk9XLxhvhnAW8ELwH1+RDzLfKz+ZoHIBUMF8UJ6foj+M37u/oa+Nj65/74/l39Afz9+gL/0gmTEXUNSwOV/ST96vxj+zb6L/q9+lP6DPg59yT+/Az+GE4WGQb99V3xTvd3/n3/lvsD+tb9lAB6/Nj4nAGSEl8YCguC+uf3U/7z/nz5+fds+gX5E/V+9lP9CAQPCiEQhBH2CrsB1vzT/OH9P/1t+/D64vvW+e3yuu6b9nEIBxjYG6gSCQFB8czvTP3ECCMEffgR9w39b/qt8IjyjATBFKgVjQ08Bp7/gvjS9Rv65v9MAYP+q/rM9xT3pPkAAMMI/A77DC4E1/0F/7MBgf+N+/f6A/z/+7H8gv0k+kv2kP20D3QazBAB/ejxl/Te/DsCBAEE++f3wfwqAv79EfZw+qoLMBcBEYgCy/r1+7D+q/5V/YL8cvv2+IT23PZw+W77zP7JCFsVihaACMz6sPoiAOT9EPgc+gUBvgG0/JT54fel9DP3UQYYF/YXFwnm+mn3F/rr+yX8/Pwt/3QBRAH3/Nn2NvT6+MEE5hEjF4APnAHr+Kr3vffi9wX8IgGI/8j5HvrS/zEAiPuC/h0LlRLrC08AJfsG/Ov9bv9r/xr8w/gl+2IB1wJX/C718/Z+AzoSTBYoCwj70fMc9/77y/18/1QCmgOQAiUAAfsZ9BrzWP1UDOsUIxNuCb77JPF68ef6NQIJAgQAIgAM/wn8lfvN/Ab6vfYR/gUP8xioEfcC0PuW/d7+TfrS9IX2vv/8BuAD4/kU8xTz4/Ya/mIJOxJyEMEGzv5Q+6P5MvxSBT8MlAYo+kz2Lv0FAhT99vTX81D8xwj6DyAMYAF9+dj3I/jU+GD94gTBCMsGxQNbAtf/qPpl9b7zB/nSBUESBxKPBPr4xvr+Ao0EhP6B+Rn6//2cAWACVv9q+vX1//GE8MH3mgirFxEZEg+cBNX+n/zC/fQA3QBx+7T2efdS+gP7mPqs+av2Ivb/AIEUMh+cFVQBfPTk9PH5n/oC+ND5dwLQCWMHFf9k+wP9nPvh9pL40ALLCqgJkQXLBF4E9gDB/VL9If2f++P6pPus/J/+eAEAAUn7BPeF+wAGuw1/DmIJ9gA4+sP63ACQAxb/O/q6++sAzwKp/hP3KfF+8YT4QwJoCwETERZZEG0EXfsV+UD5a/ki/PP/+/5I+tb5pf7cAMr9/voY+k/3QfbRAJEUPh8HFTQAHvRy99QAQwQ8/934OvhG/A7/t/5F/qX+NP1G+df1IvZe/KcI2RTyFosNLwNe/wX9V/fm9G/7DQP/AS78k/q9+7f5nfe++wACbgHg+1/8tAbBET0TZgsZA7QA+gC+/Hn0JPGV9ywBwwRQAQX8LPlf+j/+rP9R++f2g/sXCPkR9hI6DrcHswB2/OL9hQCj/Z33z/bp+z//9fz5+Hb35vhI/BH/g/3p+Ln5DwWHE/gY3hJaCdYD5gEl/1X6yfYc9+/4vvgx+Db7sv/P/478i/wm/7T8WvZv+BkHDhV2FWMMPQWJAgQA7/yq+zf8V/0A//b/q/0++aD3f/rH/c/9rPvr+fn4qfju+qYC8w5xGIMWzgnS/bn7pf9fABr9lfvt/FP9Q/wZ/ND7evlt+JD89AF7Ad37lPiZ+5MCDgpKDx8PxgibABn8SPyW/rsAzQGeAcIAlv9H/a/54/aw9jP4R/qV/bEBogNGAhIBYwMPCN8L7gwQCgwDLftu95v40PpZ+yj7vPvP/T4C2AfVCWwF8/4x/Bv8yPlp9e3zMvep/McC+wk8EOYQZQpiAa78g/5OAvoBcP2g+u38LAA1/377C/qp+0H9m/0n/lv/9P/c/gD8Lvna+uwDYQ/iEpkKef7v+OD7HgG9AiwAD/38/NT/AgIKAWf+3Pzg/Hz9jv7p/zEAvP6h/Kn6X/jF9hX5kwB4CfcNiQuTBET+7vzTAAkGjggACEIGCATOAC79v/oM+gj6TvlX91X15fUl+hL/JQAC/Q/6QfuPAMcHhg7oEagPLwlBAycBtgHAAc3/t/wq+jL5nPlP+qP6F/tV/A7+VP+t/4v/zP+FACoAFf3I+AP4wf0fB/gNyw7GCiQFkwCG/v3+twBIAtYCwwHE/gv7Bvnc+fH71fwS/Ej79Pvq/fH/PAHYAZ0Bo/+Z+6j3vff8/f4H+w8SEQoLagLD/HP8sf8aA3oEOgOn/w/7Cfj/+LD9mQK7A0kAmvvn+TH8gv9uAMj+P/2//e3+/f3O+i/5Lv0KBsYNXw6FB73+K/qI+8v/6wKQAzIDegMxBPcDYAKEAH7/EP8s/mr8k/qp+c/5X/rl+qH73vwH/u79Nfxf+in7XwDrCLwQNBNsDuEE+PtM+Kb6zv9mA2cDLwF2/0T/Ov+o/QL7v/my+8z/8QIKA+MA6/5g/lj+kf1+/M780/5LAJ/+UvqR91b6AgJyCcAL3QgGBfwDSAVzBW0C9P2H+6X8kP+zAVYChQLWAkUCtP/h+yr5AflO+sv62/ln+Zb7BQDPA2gEIAJz/yH+lv1M/GL6FPpe/YIDSgnNC70KAghzBW0DaQFn/yX+Lf4W//b/WQBsAFIA4/8t/+3+0P9DAXABB/8D+0n4Bfl6/Kn/IgA8/lD8Qfy+/eD+Mv4I/D362frO/lIFDQwVEI4P7grFBPH/nf3o/Dz8CvsZ+mP68fvx/bT/RQHzApMEjQWrBXIFdgVgBREE8ADy/Pn5Hvm2+Tv6+fmO+dD5q/po+8X7MPy+/Iz8A/uu+dv7VgNpDQQU2RJ9Cx0EvQHaA7EFgAMW/lL59vdr+V37j/yP/Rb/twCOAaMB/AENA70DjgK0/2396v3jAK4D2AN3AbX+Of2N/Cr7z/g/91b4uPvM/ij/3vxY+hX6zvx8AacGHQvVDd0NBguEBlcCyv+T/rL91fy0/Pn9HAC2AcMBigAf/1f+af5C/8oAuQJTBMQExgPWAcD/FP4n/Tr9Uv7T/4YAhv8U/Zv6fvkG+mv7vvym/Tb+c/5D/t392/2d/qP/7P9I/yf/igHFBj4MDg5YCj4DUv3D+/j9vQCmAfAAWwCdAKwAa/90/aX88P0rAFoBxgCG/+j+9f68/sz92vy7/Ev9uP3d/az+8QDkA3cFZQSxAdv/bAB+ApwDMwIT/5v8jPyN/qYAGwG4/6P9H/x7+zP7x/pM+kL6C/un/Nf+PQFeA50EpAS6A5gCwgEbASoAyv5c/Wn8D/wM/C/8n/yU/f3+fAC3AXUCmwIpAnAB9wD/ABYBbwDm/n/9nf2F/98B5wIVAocAvv8FAGYA3P+N/q/9Nf7U/zwBXgFLABj/wv5l/0gAtQCXAFUAMwAAAIf/DP8t/xMADwElARgAvv4r/r7+7/8DAboBKgJcAjYCxAFIAdkAJQDh/mD9j/wD/Uj+Rv9j/xr/Uf9IAGIB1gGEAeMAVwDd/1j/C/9l/2gAYgFoAT8Atv77/Zv+/P/uAMoAAACS/wIA1AAgAZoA4P+3/zgAzwD8ANkAuQCEAL7/SP7m/J78uP1j/4oA0wCpAJEAjwBbAO//nv/D/10AJQHIARYC+QF4AdAAVwA7AEsALgDF/0H/6P7F/q/+kv6G/qz+Cf+I/xAAiADCAJ0ANgDo/+//KAAzAOD/cf9Y/7j/PAByACsAnP8Z/+f+GP+M/wgAWwCBAJ8A0QDzAMcAQwC2/4L/y/9XANgAIgEvAQMBqABCAAAA3/+z/1v/+/7p/j7/uv/9/+7/v/+a/3f/SP8w/2D/yv8XABEA6f/8/2QAzgDYAJEAYACPAPQAKwEBAZkAMgDk/5//Xf8z/0T/p/9WABsBiwFBATwAAv9H/mz+Mf8AAHQAjAB+AGsAUAAhAOH/k/89/+n+s/61/vL+Vf+//w0ALwAiAAwAHwBnAKkAnABEAAIANADDADIBIgGyAFEAOwA/ABMAtP9g/03/av+H/5b/p/+3/6n/av8Z//f+Kv+i/zMAugATAScB8gCVAEQADQDc/5n/ZP91/9b/RQB2AFEACQDh/+P/+f8MACMAQQBZAFkAQAAkAB8AOQBkAIQAfQA9ANX/Z/8V/+f+0P7X/hX/kP8aAHIAdQBCABIA+//m/8//1v8kAK4ALQFbASYBtAA3AMr/c/82/xj/Hv9N/6T/CQBLADYA1P9o/z7/Wf99/3j/Yv94/8z/JAA+AA8A0//E/+3/MQCAANEAEwEeAdkAXwD+/+3/JABtAIsAbgAwAPb/0P+//7j/r/+i/5r/qP/Z/ycAeQCnAJQASgD4/8z/1//4/wMA8//X/8T/sv+M/17/V/+T//H/KgAkAA0ALgCSAPUADwHeAKkAqADNANIAhgD+/3L/Fv/0/vn+EP8o/zn/RP9a/4z/1/8gAEsATAA6ADcAUgCCAKwAvQCuAIUASAD//w==');
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    audioCtx.decodeAudioData(bytes.buffer).then(function (buf) { _ufoDestructionBuffer = buf; });
+  } catch (e) { /* ignore */ }
+}
+
+console.log('Space Invaders 1978 — Final game loaded.');
+console.log('Native: ' + NATIVE_W + '×' + NATIVE_H);
+console.log('Display: ' + DISPLAY_W + '×' + DISPLAY_H + ' (×' + SCALE + ' nearest-neighbour)');
+console.log('Controls: Arrows/A/D=Move, Space=Fire, M=Mute, R=Reset');
+console.log('Erosion masks: Player (5×6), Alien (5×8)');
+console.log('Shot splash: 8×8');
+console.log('Pixel font glyphs: ' + Object.keys(GLYPHS).join('') + ' (' + Object.keys(GLYPHS).length + ' glyphs)');
+console.log('Colour overlay: red rows 32-63, green rows 184-240 + 241-255 x:24-96');
+console.log('CRT: ×3 nearest-neighbour, scanlines (alpha 0.22), phosphor glow (CSS filter), persistence (rgba(0,0,0,0.55))');
+
+// === Responsive canvas scaling ===
+function resizeGameDisplay() {
+  const canvas = document.getElementById('display');
+  const baseW = 672, baseH = 768;
+  const margin = 8;
+
+  const availW = window.innerWidth - margin;
+  const availH = (window.visualViewport ? window.visualViewport.height : window.innerHeight) - margin;
+
+  // Only shrink if necessary. Never enlarge beyond native size.
+  const scale = Math.min(availW / baseW, availH / baseH, 1);
+
+  canvas.style.width = Math.floor(baseW * scale) + 'px';
+  canvas.style.height = Math.floor(baseH * scale) + 'px';
+}
+
+window.addEventListener('resize', resizeGameDisplay);
+window.addEventListener('orientationchange', resizeGameDisplay);
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', resizeGameDisplay);
+}
+resizeGameDisplay();
+
+// === End responsive canvas scaling ===
+
+</script>
+
+
+</body></html>
