@@ -6,11 +6,23 @@ Four retro arcade games, each generated entirely by a local AI model. Think of i
 
 ### 1. Cosmic Rascals
 
+<p align="center">
+  <a href="https://cosmicrascals.pages.dev">
+    <img src="gifs/cosmic-rascals.gif" alt="Cosmic Rascals gameplay preview" width="448" height="512">
+  </a>
+</p>
+
 **Cosmic Rascals** is a tribute to the classic fixed-shooter arcade genre. Rows of cheeky invaders shuffle down the screen, and you slide left and right at the bottom, doing your best to stop them.
 
 GLM 5.2 · July 2026 · [Play it](https://cosmicrascals.pages.dev)
 
 ### 2. Spacerocks — Vector Recreation
+
+<p align="center">
+  <a href="https://spacerocks.msunner.workers.dev">
+    <img src="gifs/spacerocks.gif" alt="Spacerocks — Vector Recreation gameplay preview" width="560" height="420">
+  </a>
+</p>
 
 **Spacerocks — Vector Recreation** is inspired by the classic vector-graphics asteroid-blasting genre. It's all crisp glowing lines, a small ship with a lot of momentum, and big rocks that become lots of little rocks the moment you shoot them.
 
@@ -18,11 +30,23 @@ GLM 5.2 · July 2026 · [Play it](https://spacerocks.msunner.workers.dev)
 
 ### 3. GX
 
+<p align="center">
+  <a href="https://gx.msunner.workers.dev">
+    <img src="gifs/gx.gif" alt="GX gameplay preview" width="448" height="512">
+  </a>
+</p>
+
 **GX** takes after the classic diving-alien shoot-em-up genre. The formation sits politely at the top of the screen until, one by one, its members peel off and swoop straight at you.
 
 GLM 5.2 · July 2026 · [Play it](https://gx.msunner.workers.dev)
 
 ### 4. Voxel Invaders 3D
+
+<p align="center">
+  <a href="https://voxel-invaders.pages.dev">
+    <img src="gifs/voxel-invaders.gif" alt="Voxel Invaders 3D gameplay preview" width="520" height="390">
+  </a>
+</p>
 
 **Voxel Invaders 3D** is the fixed-shooter reimagined in three dimensions, with everything built out of chunky little cubes. The invaders are just as determined as they ever were, only now they have depth.
 
