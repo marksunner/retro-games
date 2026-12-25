@@ -36,7 +36,7 @@ GLM 5.2 · July 2026 · [Play it](https://spacerocks.msunner.workers.dev)
   </a>
 </p>
 
-**GX** takes after the classic diving-alien shoot-em-up genre. The formation sits politely at the top of the screen until, one by one, its members peel off and swoop straight at you.
+**GX** is a love letter to Galaxians, the classic diving-alien shoot-em-up genre. The formation sits politely at the top of the screen until, one by one, its members peel off and swoop straight at you.
 
 GLM 5.2 · July 2026 · [Play it](https://gx.msunner.workers.dev)
 
